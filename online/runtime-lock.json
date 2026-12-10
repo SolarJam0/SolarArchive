@@ -1,0 +1,14 @@
+{
+  "python": {
+    "version": "3.13.17",
+    "filename": "python-3.13.17-embed-amd64.zip",
+    "url": "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
+    "sha256": "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
+  },
+  "wheels": [
+    {"name": "shiboken6", "version": "6.12.1", "filename": "shiboken6-6.12.1-cp310-abi3-win_amd64.whl", "sha256": "2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff"},
+    {"name": "PySide6-Essentials", "version": "6.12.1", "filename": "pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl", "sha256": "b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea"},
+    {"name": "Pillow", "version": "13.0.0", "filename": "pillow-13.0.0-cp313-cp313-win_amd64.whl", "sha256": "9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42"},
+    {"name": "watchdog", "version": "7.1.1", "filename": "watchdog-7.1.1-py3-none-win_amd64.whl", "sha256": "f6e0da274cc1610b37ff7afe0c2a2b454308a0684efea0bfb7bedaa530b08106"}
+  ]
+}

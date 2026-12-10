@@ -6,7 +6,7 @@
 
 SolarArchive is a local-first Windows desktop application for organizing creative artwork, documenting fictional universes, and publishing interactive compendiums as portable `.solarworld` files. It combines an image archive, a structured worldbuilding encyclopedia, and a dedicated read-only explorer.
 
-**Status: 1.0.0-rc3 — internal distribution candidate.** RC3 narrows the Qt runtime, records native components and prepares an application source snapshot. The maintainer has approved the bundled creative-asset permissions. Internal RC3 build integrity has been verified; public binary distribution remains pending third-party compliance and independent testing.
+**Status: 1.0.0-rc3 — public source prerelease.** RC3 narrows the Qt runtime, records native components and prepares an application source snapshot. The maintainer has approved the bundled creative-asset permissions. Internal RC3 build integrity has been verified; public binary distribution remains pending third-party compliance and independent testing.
 
 ## What you can do
 
@@ -27,6 +27,10 @@ py -3.13 -m venv .venv
 ```
 
 You can import `sample-world.solarworld` through Universe Library to explore the fictional demonstration world. Do not use your only copy of a personal archive for testing.
+
+## Online Windows setup (candidate)
+
+A separate [online setup edition](docs/online-setup.md) is being tested. It downloads pinned dependencies on first launch directly from their upstream sources, then runs offline. The frozen standalone installer and portable ZIP remain pending third-party redistribution review.
 
 ## Build the Windows installer
 
