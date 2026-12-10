@@ -19,6 +19,7 @@ import traceback
 import base64
 from html.parser import HTMLParser
 from collections import defaultdict
+from contextlib import closing
 
 try:
     from watchdog.observers import Observer
@@ -32,6 +33,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 from solarworld import (PublicLoreHTML, READER_THEMES, WORLD_ASSET_LIMIT, WORLD_FORMAT, WORLD_MANIFEST_LIMIT, WORLD_MEMBER_LIMIT, WORLD_PIXELS, WORLD_TOTAL_LIMIT, WORLD_VERSION, fingerprint, import_world_package, merge_edition_state, presentation_for, public_html, read_world_package, same_world, validate_presentation, verified_asset_bytes, visible_world, world_hash, world_uuid)
 from archive_support import VERSION, diagnostic_log, health_report, preflight_backup
+from archive_safeio import atomic_text_export, safe_export_destination
 from release_paths import locations, asset_path, migrate_archive, preserve_legacy_aliases
 from archive_tags import (
     normalize_tag,
@@ -125,12 +127,9 @@ def backup_database(force=False):
     name=folder/('archive-'+datetime.now().strftime('%Y-%m-%d-%H%M%S-%f')+'.sqlite3')
     tmp=name.with_suffix('.tmp')
     try:
-        source=sqlite3.connect(DB,timeout=15); target=sqlite3.connect(tmp)
-        try:
+        with closing(sqlite3.connect(DB.resolve().as_uri()+'?mode=ro',uri=True,timeout=15)) as source, closing(sqlite3.connect(tmp)) as target:
             source.backup(target)
             if target.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise sqlite3.DatabaseError('Backup integrity check failed')
-        finally:
-            target.close(); source.close()
         os.replace(tmp,name)
         # Keep the latest 14 automatic/manual snapshots; never delete other files.
         for old in sorted(folder.glob('archive-????-??-??-??????-??????.sqlite3'),reverse=True)[14:]:
@@ -715,7 +714,7 @@ def write_reference_pack(db,entry_id,destination,scope='canonical',include_notes
     canonical={r[0] for r in db.execute("SELECT hash FROM tags WHERE tag='canonical_reference'")}
     if scope=='canonical': digest_set &= canonical | ({data['cover_hash']} if data['cover_hash'] else set())
     elif scope=='cover': digest_set &= {data['cover_hash']}
-    dest=Path(destination); tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp'); included=[]; skipped=[]
+    dest=safe_export_destination(db,destination,DATA); tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp'); included=[]; skipped=[]
     try:
         with zipfile.ZipFile(tmp,'w',compression=zipfile.ZIP_DEFLATED) as z:
             for row in data['images']:
@@ -736,6 +735,7 @@ def write_reference_pack(db,entry_id,destination,scope='canonical',include_notes
                 manifest['image_notes']=[r for r in manifest['image_notes'] if r['hash'] in digest_set]
             z.writestr('manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2))
             if include_notes: z.writestr('entry.html',entry_html(data))
+        safe_export_destination(db,dest,DATA)
         os.replace(tmp,dest)
     finally:
         if tmp.exists(): tmp.unlink()
@@ -1046,6 +1046,7 @@ class LorePanel(QWidget):
         if not self.save(): return
         choice,ok=QInputDialog.getItem(self,'Reference pack','Images to include',['Canonical + cover','All associated images','Cover only'],0,False)
         if not ok: return
+        if QMessageBox.question(self,'Private reference pack','Reference packs contain original image bytes (including embedded metadata), private lore and local path information. They are intended for personal use, not public distribution. Continue?')!=QMessageBox.StandardButton.Yes: return
         path,_=QFileDialog.getSaveFileName(self,'Export reference pack',safe_export_name(self.title.text())+'.zip','ZIP archive (*.zip)')
         if not path: return
         if not path.lower().endswith('.zip'): path+='.zip'
@@ -1064,8 +1065,8 @@ class LorePanel(QWidget):
             if suffix=='.json': content=json.dumps(data,ensure_ascii=False,indent=2)
             elif suffix=='.html': content=entry_html(data)
             else: content=lore_export_text(data,self.body.toMarkdown())
-            Path(path).write_text(content,encoding='utf-8'); self.window.statusBar().showMessage('Export saved: '+path,7000)
-        except OSError as exc: QMessageBox.warning(self,'Export failed',str(exc))
+            atomic_text_export(self.db,path,content,DATA); self.window.statusBar().showMessage('Export saved: '+path,7000)
+        except (OSError,ValueError,sqlite3.Error) as exc: QMessageBox.warning(self,'Export failed',str(exc))
 
     def export_all(self):
         if self.entry_id and self.dirty and not self.save(): return
@@ -1074,8 +1075,8 @@ class LorePanel(QWidget):
         if not path.lower().endswith('.json'): path+='.json'
         try:
             data={'format':'SolarArchive lore v2','timelines':[dict(t,events=[dict(e) for e in timeline_rows(self.db,t['id'])]) for t in self.db.execute('SELECT * FROM timelines')], 'entries':[lore_payload(self.db,r[0]) for r in self.db.execute('SELECT id FROM lore_entries ORDER BY id')], 'image_notes':[dict(r) for r in self.db.execute('SELECT * FROM image_notes')]}
-            Path(path).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8'); QMessageBox.information(self,'Encyclopedia exported',path+'\nOriginal image files are not copied by this export. This is a private backup export; it includes private entries and local paths, not a shareable universe package.')
-        except (OSError,sqlite3.Error) as exc: QMessageBox.warning(self,'Export failed',str(exc))
+            atomic_text_export(self.db,path,json.dumps(data,ensure_ascii=False,indent=2),DATA); QMessageBox.information(self,'Encyclopedia exported',path+'\nOriginal image files are not copied by this export. This is a private backup export; it includes private entries and local paths, not a shareable universe package.')
+        except (OSError,ValueError,sqlite3.Error) as exc: QMessageBox.warning(self,'Export failed',str(exc))
 
 
 def safe_export_name(name):

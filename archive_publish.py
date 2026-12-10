@@ -4,6 +4,7 @@ import hashlib, json, os, re, uuid, zipfile
 from pathlib import Path
 from PIL import Image, ImageOps
 from archive_lore import lore_gallery, timeline_rows
+from archive_safeio import safe_export_destination
 from solarworld import (WORLD_ASSET_LIMIT, WORLD_PIXELS, WORLD_FORMAT, WORLD_VERSION, WORLD_TOTAL_LIMIT, WORLD_MANIFEST_LIMIT, world_hash, public_html, validate_presentation, read_world_package)
 
 def package_candidates(db,universe_id):
@@ -81,7 +82,7 @@ def write_world_package(db,universe_id,destination,selected_ids,asset_ids,author
         for t in db.execute('SELECT * FROM timelines WHERE universe_id=? ORDER BY title',(universe_id,)):
             events=[r for r in timeline_rows(db,t['id']) if r['entry_id'] in ids]; event_ids={r['id']:ids[r['entry_id']] for r in events}
             if events: timelines.append({'id':t['uuid'],'title':t['title'],'events':[{'entry':ids[r['entry_id']],'era':r['era'],'date':r['date_label'],'prerequisite':event_ids.get(r['prerequisite'])} for r in events]})
-    dest=Path(destination); tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
+    dest=safe_export_destination(db,destination); tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
     manifest={'format':WORLD_FORMAT,'format_version':WORLD_VERSION,'universe':root['uuid'],'title':root['title'],'author':author.strip(),'edition':edition.strip(),'entries':entries,'relationships':links,'timelines':timelines,'assets':{}}
     if presentation is not None:
         manifest['presentation']=validate_presentation(presentation, uids, assets)
@@ -106,6 +107,7 @@ def write_world_package(db,universe_id,destination,selected_ids,asset_ids,author
         report("Validating package",0,len(assets),"Checking package structure and artwork…")
         read_world_package(tmp,verify_images=True,progress=report,check=check)
         report("Finalizing",0,0,"Saving validated package…")
+        safe_export_destination(db,dest)
         os.replace(tmp,dest)
     finally:
         if tmp.exists(): tmp.unlink()

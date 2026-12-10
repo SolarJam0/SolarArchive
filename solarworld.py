@@ -102,6 +102,8 @@ def validate_presentation(value, entries, assets):
     for key,limit in [('synopsis',16000),('genre',300),('website',2000)]:
         text=value.get(key,'')
         if not isinstance(text,str) or len(text)>limit: raise ValueError('Invalid presentation '+key)
+        try: text.encode('utf-8')
+        except UnicodeError: raise ValueError('Invalid Unicode in presentation '+key) from None
         result[key]=text
     cover=value.get('cover')
     if cover is not None and (not world_hash(cover) or cover not in assets): raise ValueError('Presentation cover is not an approved asset.')
@@ -136,6 +138,8 @@ def read_world_package(path,verify_images=True,progress=None,check=None):
         return v
     def string(v,limit=2_000_000):
         if not isinstance(v,str) or len(v)>limit: fail('invalid text')
+        try: v.encode('utf-8')
+        except UnicodeError: fail('invalid Unicode text')
         return v
     def integer(v,minimum,maximum):
         if type(v) is not int or not minimum<=v<=maximum: fail('invalid integer')
@@ -198,7 +202,10 @@ def read_world_package(path,verify_images=True,progress=None,check=None):
         if not world_uuid(m.get('universe')) or m['universe'] not in known: fail('missing universe root')
         root=next(e for e in entries if e['id']==m['universe'])
         if root['kind']!='Universe' or root['title']!=m['title']: fail('invalid universe root')
-        for e in entries: e['body_html']=public_html(e['body_html'],known,set(assets))
+        asset_ids=set(assets)
+        for e in entries:
+            if check: check()
+            e['body_html']=public_html(e['body_html'],known,asset_ids)
         for r in arr(m.get('relationships')):
             obj(r)
             if not world_uuid(r.get('source')) or not world_uuid(r.get('target')) or r['source'] not in known or r['target'] not in known: fail('invalid relationship')
@@ -244,7 +251,10 @@ def import_world_package(source,library,progress=None,check=None):
         manifest=read_world_package(tmp,progress=progress,check=check); digest=digest_builder.hexdigest(); dest=library/(digest+'.solarworld')
         if check: check()
         if progress: progress('Finalizing import',0,0,'Saving validated local copy…')
-        if dest.exists() and fingerprint(dest)==digest: return dest,manifest,False
+        if dest.is_symlink(): raise ValueError('Library destination is a linked file; existing files were not changed.')
+        if dest.exists():
+            if fingerprint(dest)==digest: return dest,manifest,False
+            raise ValueError('A damaged local package already occupies this location. Remove or back up that copy before importing again.')
         os.replace(tmp,dest); return dest,manifest,True
     finally:
         if tmp.exists(): tmp.unlink()

@@ -2,6 +2,10 @@
 
 This retrospective summarizes the development milestones; it is not a reconstructed commit history.
 
+## RC2 development (unreleased)
+- Extracted core, indexing and publication modules; expanded regression coverage.
+- Hardened export destinations and atomic text writes, package text validation, import collisions and backup cleanup.
+
 ## 1.0.0-rc1
 - Windows installer and portable bundle build configuration, branding, file association, installed-data separation and opt-in legacy migration.
 - Generic starter content for new archives.
