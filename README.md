@@ -6,7 +6,7 @@
 
 SolarArchive is a local-first Windows desktop application for organizing creative artwork, documenting fictional universes, and publishing interactive compendiums as portable `.solarworld` files. It combines an image archive, a structured worldbuilding encyclopedia, and a dedicated read-only explorer.
 
-**Status: 1.0.0-rc1 — internal release candidate.** Installation and initial launch have been demonstrated on Windows. Broader testing, licensing and security review are still pending. No public release is represented by this repository yet.
+**Status: 1.0.0-rc2 — internal release candidate.** Stage 3 Windows regression tests passed (maintainer reported). RC2 compiled binaries and upgrade behavior still require verification. Licensing and independent security review remain pending. No public release is represented by this repository yet.
 
 ## What you can do
 
@@ -45,10 +45,10 @@ Install PyInstaller in the virtual environment and [Inno Setup](https://jrsoftwa
 ## Tests
 
 ```bat
-.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services
+.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services test_archive_safety test_release_metadata
 ```
 
-The first two suites can run without Qt; the creator suite requires the desktop dependencies. Automated checks do not replace actual Windows interface and installer testing.
+The creator suite requires the desktop dependencies; the other suites run without Qt (Pillow is required by the image tests). Automated checks do not replace actual Windows interface and installer testing.
 
 ## License
 

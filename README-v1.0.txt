@@ -1,11 +1,11 @@
-SOLARARCHIVE 1.0.0-rc1 — WINDOWS RELEASE CANDIDATE
+SOLARARCHIVE 1.0.0-rc2 — WINDOWS RELEASE CANDIDATE
 Build worlds. Share worlds. Explore worlds.
 
-EXISTING DEVELOPMENT PROJECT
-Close SolarArchive. Make a full external backup of archive_data and your art.
-Extract this build kit into the existing C:\Projects\SolarArchive directory.
-Keep .venv, archive_data, and exports. Replace existing source files. The Python
-source still uses the original project directory. Launch using Run SolarArchive.bat.
+DEVELOPMENT CHECKOUT
+Use a clean source checkout, separate from your production archive. Close
+SolarArchive and back up archive_data and artwork externally before upgrade tests.
+Keep personal data out of Git. Create a local virtual environment or use an
+existing compatible environment to run main.py or build_release.py.
 New archives start with generic tag categories rather than a particular universe.
 A legacy alias companion may be supplied privately for migration. It is excluded
 from the repository and public executable bundles.
@@ -14,16 +14,15 @@ BUILD ON WINDOWS X64
 Install Inno Setup 6 or compatible newer version from https://jrsoftware.org/isinfo.php
 (only the developer needs the compiler). In Command Prompt in the project folder:
     .venv\Scripts\python.exe -m pip install pyinstaller
-    .venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator
-Double-click Build Windows.bat. It creates a uniquely dated release directory
+    .venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services test_archive_safety test_release_metadata
+Double-click Build Windows.bat (requires a .venv in this checkout). It creates a uniquely dated release directory
 containing the portable ZIP, unpacked executable bundle and, if ISCC was found,
 the installer EXE. If ISCC is installed in a nonstandard directory, run:
     "Build Windows.bat" --iscc "C:\path\to\ISCC.exe"
 For a portable-only build, run "Build Windows.bat" --portable-only.
 Internet access may be needed to install build dependencies. The finished app
 runs offline. PyInstaller builds for the current host platform; Windows EXEs and
-the installer must be compiled and tested on Windows. This build kit itself is
-not a compiled executable or installer.
+the installer must be compiled and tested on Windows. This source checkout is not a compiled executable or installer.
 
 PORTABLE EDITION
 Extract the entire portable ZIP to a writable folder (not Program Files).
@@ -62,7 +61,8 @@ RELEASE TESTS
 4. Install on a Windows account or VM without Python; choose a fresh archive.
 5. Test the installer shortcuts and the Open with association with the app closed.
 6. On your own account, test migration from a backed-up legacy project.
-7. Reinstall over the previous install; verify user data persists. Uninstall and
+7. With a backed-up RC1 archive, install RC2 over RC1; verify user data persists
+   and upgrade_backups/before-1.0.0-rc2.sqlite3 exists. Uninstall and
    verify the separate archive_data remains. Keep an external backup throughout.
 8. Inspect the release ZIP: no creator data, exports, private alias file or .venv.
 

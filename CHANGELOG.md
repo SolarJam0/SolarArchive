@@ -2,9 +2,10 @@
 
 This retrospective summarizes the development milestones; it is not a reconstructed commit history.
 
-## RC2 development (unreleased)
+## 1.0.0-rc2 (build verification pending)
 - Extracted core, indexing and publication modules; expanded regression coverage.
 - Hardened export destinations and atomic text writes, package text validation, import collisions and backup cleanup.
+- Stage 3 Windows CI passed (maintainer reported). Updated executable and installer version metadata; retained installed data locations and installer identity.
 
 ## 1.0.0-rc1
 - Windows installer and portable bundle build configuration, branding, file association, installed-data separation and opt-in legacy migration.

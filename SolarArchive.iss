@@ -8,7 +8,7 @@
 [Setup]
 AppId={{B0D81BCC-9979-4551-B3D2-5B235AF239A1}
 AppName=SolarArchive
-AppVersion=1.0.0-rc1
+AppVersion=1.0.0-rc2
 AppPublisher=SolarArchive
 DefaultDirName={localappdata}\Programs\SolarArchive
 DisableProgramGroupPage=yes
@@ -18,7 +18,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#RELEASE}
-OutputBaseFilename=SolarArchive-Setup-1.0.0-rc1-x64
+OutputBaseFilename=SolarArchive-Setup-1.0.0-rc2-x64
 SetupIconFile=assets\solararchive.ico
 UninstallDisplayIcon={app}\SolarArchive.exe
 Compression=lzma2

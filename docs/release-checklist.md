@@ -1,7 +1,11 @@
 # Release checklist
 
-- [x] Build Windows executable and installer on developer PC (reported).
-- [x] Launch installed RC and observe clean first-run interface (reported).
+- [x] Build RC1 Windows executable and installer on developer PC (reported).
+- [x] RC2 Stage 3 Windows CI passed (reported).
+- [ ] Final RC2 metadata CI passes.
+- [ ] Compile final RC2 portable and installer artifacts; verify filenames and version.
+- [x] Launch installed RC1 and observe clean first-run interface (reported).
+- [ ] Verify RC2 upgrade over RC1 with backed-up test data; inspect the new upgrade snapshot.
 - [ ] Test archive, creator, preview, export and Explorer workflows in compiled app.
 - [ ] Test portable edition, file association, migration, reinstall and uninstall with backed-up data.
 - [ ] Test on an independent Windows machine without Python.

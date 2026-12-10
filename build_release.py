@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 BASE=Path(__file__).resolve().parent
-RC='1.0.0-rc1'
+from archive_support import VERSION as RC
 
 
 def find_iscc(explicit=None):
