@@ -1,0 +1,37 @@
+# Local archives, exports and private migration data (never commit)
+archive_data/
+exports/
+compendiums/
+backups/
+upgrade_backups/
+personal-legacy-aliases.json
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.solarworld
+!sample-world.solarworld
+*.log
+*.lock
+.env
+.env.*
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+# Build outputs
+release/
+build/
+dist/
+*.exe
+*.zip
+*.spec
+# Editor and system files
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

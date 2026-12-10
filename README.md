@@ -1,0 +1,55 @@
+<p align="center"><img src="assets/logo.png" alt="SolarArchive" width="640"></p>
+
+# SolarArchive
+
+**Build worlds. Share worlds. Explore worlds.**
+
+SolarArchive is a local-first Windows desktop application for organizing creative artwork, documenting fictional universes, and publishing interactive compendiums as portable `.solarworld` files. It combines an image archive, a structured worldbuilding encyclopedia, and a dedicated read-only explorer.
+
+**Status: 1.0.0-rc1 — internal release candidate.** Installation and initial launch have been demonstrated on Windows. Broader testing, licensing and security review are still pending. No public release is represented by this repository yet.
+
+## What you can do
+
+- **Build:** index existing artwork without moving originals, assign categorized tags, filter and search, save collections, and create lore entries, timelines, and relationships.
+- **Share:** select public lore and approved illustrations, review presentation settings, and export a self-contained `.solarworld` compendium.
+- **Explore:** import an isolated read-only copy of a universe, browse its lore and artwork, follow links, and keep bookmarks and exploration progress locally.
+
+The application does not require an account, a hosted database, or a generative AI service. Network access may be required to install developer dependencies. Reader packages are data files, not executable extensions.
+
+## Try the release candidate from source
+
+Windows x64 and Python 3.13 are the development baseline. In Command Prompt, from the repository root:
+
+```bat
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe main.py
+```
+
+You can import `sample-world.solarworld` through Universe Library to explore the fictional demonstration world. Do not use your only copy of a personal archive for testing.
+
+## Build the Windows installer
+
+Install PyInstaller in the virtual environment and [Inno Setup](https://jrsoftware.org/isinfo.php), then run `Build Windows.bat`. Outputs are written to timestamped folders under `release/`. End users of the compiled application do not need Python. See [Windows build and migration instructions](README-v1.0.txt) for details.
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [SolarWorld file format](solarworld-format.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security and privacy](SECURITY.md)
+- [Release checklist](docs/release-checklist.md)
+- [Third-party licensing review](docs/licensing.md)
+- [Changelog](CHANGELOG.md)
+
+## Tests
+
+```bat
+.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator
+```
+
+The first two suites can run without Qt; the creator suite requires the desktop dependencies. Automated checks do not replace actual Windows interface and installer testing.
+
+## License
+
+The project is intended to become free and open source. Its source license has not yet been selected or granted. Keep the repository private until licensing, third-party redistribution obligations and security review are completed. Publication of a creator's world does not automatically grant permission to reuse its lore or artwork.

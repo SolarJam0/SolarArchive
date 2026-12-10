@@ -1,0 +1,38 @@
+# Changelog
+
+This retrospective summarizes the development milestones; it is not a reconstructed commit history.
+
+## 1.0.0-rc1
+- Windows installer and portable bundle build configuration, branding, file association, installed-data separation and opt-in legacy migration.
+- Generic starter content for new archives.
+- Successful initial Windows installation and first-run launch reported; further verification pending.
+
+## 0.11.1
+- Split image tagging and details into tabs to improve available tagging space.
+
+## 0.11
+- Extracted package validator and diagnostic support; cancellable import validation, upgrade snapshots, onboarding, and demonstration package.
+
+## 0.10
+- Reader presentation improvements, themes, spoiler flags, publication preview and edition progress transfer.
+
+## 0.9.2 / 0.9.1
+- Export initiation and error handling fixes; background publishing progress and dedicated exports directory.
+
+## 0.9
+- Creator and Explorer modes, illustrated library, bookmarks, reading progress, recommended paths and universe selector.
+
+## 0.8
+- Portable `.solarworld` publication packages and isolated reader library.
+
+## 0.7
+- Historical timelines, relationship graphs, templates, wiki links and revisions.
+
+## 0.6
+- Worldbuilding encyclopedia, associated galleries and portable lore exports.
+
+## 0.5 / 0.4 / 0.3
+- Advanced discovery and saved searches; automatic folder organization; gallery layouts, thumbnail sizing and image viewer.
+
+## 0.2.x / 0.1
+- Configurable tag categories, folder and tag management, image removal, local reference-based archive and persistent search.
