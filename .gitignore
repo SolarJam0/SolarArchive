@@ -35,3 +35,6 @@ dist/
 .vscode/
 Thumbs.db
 .DS_Store
+
+# Isolated RC3 build environment
+.venv-release/

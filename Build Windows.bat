@@ -1,18 +1,18 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
-  echo Virtual environment missing. See README-v1.0.txt.
+if not exist ".venv-release\Scripts\python.exe" (
+  echo Virtual environment missing. See docs/rc3-build.md.
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" -m PyInstaller --version
+".venv-release\Scripts\python.exe" -m PyInstaller --version
 if errorlevel 1 (
-  echo Install the build dependency first: .venv\Scripts\python.exe -m pip install pyinstaller
+  echo Install the build dependency first: .venv-release\Scripts\python.exe -m pip install -r requirements-release.txt
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" build_release.py %*
+".venv-release\Scripts\python.exe" build_release.py %*
 if errorlevel 1 (
   echo Build failed. Copy the error above.
   pause

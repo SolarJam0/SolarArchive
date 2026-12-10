@@ -6,7 +6,7 @@
 
 SolarArchive is a local-first Windows desktop application for organizing creative artwork, documenting fictional universes, and publishing interactive compendiums as portable `.solarworld` files. It combines an image archive, a structured worldbuilding encyclopedia, and a dedicated read-only explorer.
 
-**Status: 1.0.0-rc2 — internal release candidate.** Stage 3 Windows regression tests passed (maintainer reported). RC2 compiled binaries and upgrade behavior still require verification. GPLv3 has been selected for the software; dependency licensing and independent security review remain pending. No public release is represented by this repository yet.
+**Status: 1.0.0-rc3 — internal distribution candidate.** RC3 narrows the Qt runtime, records native components and prepares an application source snapshot. Windows verification and final dependency, content-rights and security review remain pending.
 
 ## What you can do
 
@@ -30,7 +30,7 @@ You can import `sample-world.solarworld` through Universe Library to explore the
 
 ## Build the Windows installer
 
-Install PyInstaller in the virtual environment and [Inno Setup](https://jrsoftware.org/isinfo.php), then run `Build Windows.bat`. Outputs are written to timestamped folders under `release/`. End users of the compiled application do not need Python. See [Windows build and migration instructions](README-v1.0.txt) for details.
+Create a fresh `.venv-release` environment using Python 3.13 x64, install `requirements-release.txt` from PyPI, and install [Inno Setup](https://jrsoftware.org/isinfo.php). Run `Build Windows.bat`. See [RC3 build instructions](docs/rc3-build.md). Outputs are written to timestamped folders under `release/`. End users of the compiled application do not need Python. See [Windows build and migration instructions](README-v1.0.txt) for details.
 
 ## Documentation
 
@@ -47,7 +47,7 @@ Install PyInstaller in the virtual environment and [Inno Setup](https://jrsoftwa
 ## Tests
 
 ```bat
-.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services test_archive_safety test_release_metadata
+.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services test_archive_safety test_release_metadata test_distribution
 ```
 
 The creator suite requires the desktop dependencies; the other suites run without Qt (Pillow is required by the image tests). Automated checks do not replace actual Windows interface and installer testing.

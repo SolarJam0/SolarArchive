@@ -15,3 +15,10 @@
 - [ ] Confirm repository and binaries contain no private user data, legacy alias file or secrets.
 - [ ] Publish documentation and release artifacts with SHA-256 hashes and clear unsigned-binary disclosure.
 - [ ] Open public beta and collect feedback before calling the release stable.
+
+## RC3 distribution gate
+
+- [ ] RC3 Windows CI and clean build pass.
+- [ ] Inspect native component inventory and test both editions including supported image formats.
+- [ ] Verify Qt wheel provenance, exact source, complete applicable notices, build inputs and source access.
+- [ ] Confirm creative asset permissions, independent compatibility/security review and final hashes.

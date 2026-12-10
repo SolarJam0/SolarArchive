@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc3 (distribution verification pending)
+
+- Build from pinned Qt Essentials-only environment; reject unexpected PDF, Virtual Keyboard and WebEngine payloads.
+- Collect available Qt SBOM and license evidence; record native component hashes and source candidates.
+- Include GPL/LGPL texts and a separate, explicitly scoped application source snapshot.
+- No database schema or publication format changes.
+
+
 This retrospective summarizes the development milestones; it is not a reconstructed commit history.
 
 ## Unreleased — licensing and distribution preparation

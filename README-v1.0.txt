@@ -1,4 +1,4 @@
-SOLARARCHIVE 1.0.0-rc2 — WINDOWS RELEASE CANDIDATE
+SOLARARCHIVE 1.0.0-rc3 — WINDOWS RELEASE CANDIDATE
 Build worlds. Share worlds. Explore worlds.
 
 DEVELOPMENT CHECKOUT
@@ -13,9 +13,10 @@ from the repository and public executable bundles.
 BUILD ON WINDOWS X64
 Install Inno Setup 6 or compatible newer version from https://jrsoftware.org/isinfo.php
 (only the developer needs the compiler). In Command Prompt in the project folder:
-    .venv\Scripts\python.exe -m pip install pyinstaller
-    .venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services test_archive_safety test_release_metadata
-Double-click Build Windows.bat (requires a .venv in this checkout). It creates a uniquely dated release directory
+    py -3.13 -m venv .venv-release
+    .venv-release\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r requirements-release.txt
+    .venv-release\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services test_archive_safety test_release_metadata test_distribution
+Double-click Build Windows.bat (requires a .venv-release in this checkout). It creates a uniquely dated release directory
 containing the portable ZIP, unpacked executable bundle and, if ISCC was found,
 the installer EXE. If ISCC is installed in a nonstandard directory, run:
     "Build Windows.bat" --iscc "C:\path\to\ISCC.exe"
@@ -62,7 +63,7 @@ RELEASE TESTS
 5. Test the installer shortcuts and the Open with association with the app closed.
 6. On your own account, test migration from a backed-up legacy project.
 7. With a backed-up RC1 archive, install RC2 over RC1; verify user data persists
-   and upgrade_backups/before-1.0.0-rc2.sqlite3 exists. Uninstall and
+   and upgrade_backups/before-1.0.0-rc3.sqlite3 exists. Uninstall and
    verify the separate archive_data remains. Keep an external backup throughout.
 8. Inspect the release ZIP: no creator data, exports, private alias file or .venv.
 
@@ -73,3 +74,6 @@ CONTENT_RIGHTS.md. Third-party terms remain applicable. See THIRD_PARTY_NOTICES.
 and third-party-notices/ for preliminary build records and license texts.
 Before public distribution, complete Windows tests, independent security and
 third-party licensing review, including corresponding source availability.
+
+RC3: Use the isolated .venv-release environment and requirements-release.txt.
+See docs/rc3-build.md for the authoritative RC3 packaging procedure.

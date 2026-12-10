@@ -21,4 +21,4 @@ SolarArchive adopts GNU GPL version 3 only (`GPL-3.0-only`) for project software
 - PyInstaller distribution exception: https://pyinstaller.org/en/stable/license.html
 - Inno Setup: https://jrsoftware.org/isinfo.php
 
-Do not silently replace assets on the existing RC2 release: a new build should have a distinct version/tag after review. This licensing-only patch retains the current application version for local verification.
+RC3 has a distinct version and tag. See [RC3 build instructions](rc3-build.md). Keep RC2 assets unchanged. RC3 source candidate links and collected notices are preliminary; complete this checklist before external distribution.

@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from importlib.metadata import version, PackageNotFoundError
 
-VERSION = '1.0.0-rc2'
+VERSION = '1.0.0-rc3'
 _log_lock = threading.Lock()
 
 
@@ -59,7 +59,7 @@ def preflight_backup(data, db):
 def health_report(base, data, db, exports, monitoring):
     base, data, db, exports = map(Path, (base, data, db, exports))
     lines = [f'SolarArchive {VERSION} — local diagnostics', datetime.now().isoformat(timespec='seconds'), '', f'OS: {platform.system()} {platform.release()}', f'Python: {platform.python_version()}', f'SQLite: {sqlite3.sqlite_version}', f'Folder monitoring available: {bool(monitoring)}']
-    for package in ('PySide6','Pillow','watchdog'):
+    for package in ('PySide6-Essentials','Pillow','watchdog'):
         try: v = version(package)
         except PackageNotFoundError: v = 'not installed'
         lines.append(f'{package}: {v}')

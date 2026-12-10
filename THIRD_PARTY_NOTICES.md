@@ -18,3 +18,7 @@ The build process collects available distribution notices, Python's installed li
 Project source repository: https://github.com/SolarJam0/SolarArchive
 
 Before distributing binaries, offer the complete corresponding source for the exact covered build under GPLv3 section 6, including required build scripts and covered library source, with equivalent access at no extra charge if using the network-download method. Review exact Qt/PySide/Shiboken module licenses, corresponding source, notices and any applicable LGPL replacement/relinking conditions. The repository's automatically generated source ZIP alone may not include the necessary third-party source. Follow the release checklist in `docs/licensing.md` and keep distribution private until it is complete. A private link does not satisfy source availability for recipients who cannot access it.
+
+## RC3 build records
+
+The lean build uses PySide6-Essentials rather than the full PySide6 metapackage. `LICENSE-LGPL-3.0.txt` is supplied with the project GPLv3 text; it does not replace component-specific notices. `third-party-notices/native-components.tsv` records native files, and `source-candidates.json` provides version-specific upstream source candidates, not a certified complete corresponding-source offer. `SolarArchive-Application-Source-1.0.0-rc3.zip` contains project files only; covered third-party sources and build inputs must be verified and made available separately.
