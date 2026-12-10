@@ -10,7 +10,8 @@
 - [ ] Test portable edition, file association, migration, reinstall and uninstall with backed-up data.
 - [ ] Test on an independent Windows machine without Python.
 - [x] Select GPL-3.0-only for project software.
-- [ ] Complete [per-build licensing review](licensing.md), including branding/sample rights, exact bundled dependencies, notices and corresponding source.
+- [x] Record maintainer-approved branding and demonstration-content permissions.
+- [ ] Complete remaining [binary licensing gates](licensing.md), including exact bundled dependencies, notices and corresponding source.
 - [ ] Review and test untrusted package handling and resource limits; obtain independent review.
 - [ ] Confirm repository and binaries contain no private user data, legacy alias file or secrets.
 - [ ] Publish documentation and release artifacts with SHA-256 hashes and clear unsigned-binary disclosure.
@@ -21,4 +22,6 @@
 - [ ] RC3 Windows CI and clean build pass.
 - [ ] Inspect native component inventory and test both editions including supported image formats.
 - [ ] Verify Qt wheel provenance, exact source, complete applicable notices, build inputs and source access.
-- [ ] Confirm creative asset permissions, independent compatibility/security review and final hashes.
+- [x] Internal RC3 build manifests verified (280 bundle files, 3 release artifacts, 70 native files).
+- [ ] Complete independent compatibility/security review and confirm final artifact hashes.
+- [ ] Complete source-only publication gate, including keeping unreviewed binary assets private, if launching source first.

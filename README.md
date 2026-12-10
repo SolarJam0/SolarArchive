@@ -6,7 +6,7 @@
 
 SolarArchive is a local-first Windows desktop application for organizing creative artwork, documenting fictional universes, and publishing interactive compendiums as portable `.solarworld` files. It combines an image archive, a structured worldbuilding encyclopedia, and a dedicated read-only explorer.
 
-**Status: 1.0.0-rc3 — internal distribution candidate.** RC3 narrows the Qt runtime, records native components and prepares an application source snapshot. Windows verification and final dependency, content-rights and security review remain pending.
+**Status: 1.0.0-rc3 — internal distribution candidate.** RC3 narrows the Qt runtime, records native components and prepares an application source snapshot. The maintainer has approved the bundled creative-asset permissions. Internal RC3 build integrity has been verified; public binary distribution remains pending third-party compliance and independent testing.
 
 ## What you can do
 
@@ -54,6 +54,6 @@ The creator suite requires the desktop dependencies; the other suites run withou
 
 ## License
 
-SolarArchive software and project documentation are licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). See [licensing scope](COPYRIGHT.md) for branding, demonstration content and third-party exclusions. Contributions to the covered software are accepted under the same license.
+SolarArchive software and project documentation are licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). See [licensing scope](COPYRIGHT.md) for separate branding permissions and the CC0 1.0 demonstration universe. Third-party components retain their own licenses. Contributions to the covered software are accepted under the same license.
 
-Creator content is not automatically covered by the software license. See [CONTENT_RIGHTS.md](CONTENT_RIGHTS.md). Public distribution is pending the [per-build compliance review](docs/licensing.md) and security verification.
+Creator content is not automatically covered by the software license. See [CONTENT_RIGHTS.md](CONTENT_RIGHTS.md). The [licensing record](docs/licensing.md) separates source-only publication checks from public Windows binary distribution requirements. No public binary release is cleared by that record.
