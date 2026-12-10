@@ -45,7 +45,7 @@ Install PyInstaller in the virtual environment and [Inno Setup](https://jrsoftwa
 ## Tests
 
 ```bat
-.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator
+.venv\Scripts\python.exe -m unittest -v test_solarworld test_release_paths test_creator test_archive_core
 ```
 
 The first two suites can run without Qt; the creator suite requires the desktop dependencies. Automated checks do not replace actual Windows interface and installer testing.

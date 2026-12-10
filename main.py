@@ -33,6 +33,49 @@ from PIL import Image, ImageOps
 from solarworld import (PublicLoreHTML, READER_THEMES, WORLD_ASSET_LIMIT, WORLD_FORMAT, WORLD_MANIFEST_LIMIT, WORLD_MEMBER_LIMIT, WORLD_PIXELS, WORLD_TOTAL_LIMIT, WORLD_VERSION, fingerprint, import_world_package, merge_edition_state, presentation_for, public_html, read_world_package, same_world, validate_presentation, verified_asset_bytes, visible_world, world_hash, world_uuid)
 from archive_support import VERSION, diagnostic_log, health_report, preflight_backup
 from release_paths import locations, asset_path, migrate_archive, preserve_legacy_aliases
+from archive_tags import (
+    normalize_tag,
+    display_name,
+    initialize_categories,
+    register_tag,
+    STARTER_TAGS,
+    seed_starter_tags,
+    delete_library_tag,
+    delete_library_category,
+    category_options,
+    set_category,
+    set_option,
+    resolve_tag,
+    assign_tags,
+    change_category_mode,
+    save_aliases,
+    merge_tag,
+    tag_catalog,
+    save_search,
+    preserve_lore_gallery,
+)
+from archive_search import (
+    normpath,
+    is_under,
+    search_query,
+    organization_query,
+    filename_key,
+    filename_suggestions,
+    SORTS,
+    gallery_rows,
+    date_label,
+)
+from archive_lore import (
+    TEMPLATE_DEFAULTS,
+    REV_FIELDS,
+    initialize_world_v7,
+    snapshot_lore,
+    record_lore_revision,
+    wiki_targets,
+    sync_wiki_links,
+    resolve_wiki_title,
+)
+from archive_database import open_archive
 from PySide6.QtCore import Qt, QSize, QThread, Signal, QUrl, QFile, QTimer, QSettings, QByteArray, QItemSelectionModel, QRegularExpression, QLockFile
 from PySide6.QtGui import QIcon, QPixmap, QImage, QDesktopServices, QShortcut, QKeySequence, QImageReader, QPainter, QTextCharFormat, QFont, QTextCursor, QTextDocument, QTextListFormat, QTextImageFormat, QColor, QBrush, QPen
 from PySide6.QtWidgets import (
@@ -51,86 +94,11 @@ PAGE_SIZE = 160
 
 
 def connect():
-    DATA.mkdir(exist_ok=True)
-    CACHE.mkdir(exist_ok=True)
-    db = sqlite3.connect(DB, timeout=30)
-    db.row_factory = sqlite3.Row
-    db.execute('PRAGMA foreign_keys=ON')
-    db.execute('PRAGMA journal_mode=WAL')
-    db.executescript('''
-        CREATE TABLE IF NOT EXISTS roots(path TEXT PRIMARY KEY);
-        CREATE TABLE IF NOT EXISTS images(
-            hash TEXT PRIMARY KEY, width INTEGER NOT NULL, height INTEGER NOT NULL,
-            added TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-        CREATE TABLE IF NOT EXISTS paths(
-            path TEXT PRIMARY KEY, hash TEXT NOT NULL REFERENCES images(hash),
-            size INTEGER NOT NULL, mtime INTEGER NOT NULL,
-            present INTEGER NOT NULL DEFAULT 1);
-        CREATE INDEX IF NOT EXISTS path_hash ON paths(hash, present);
-        CREATE TABLE IF NOT EXISTS tags(
-            hash TEXT NOT NULL REFERENCES images(hash), tag TEXT NOT NULL,
-            PRIMARY KEY(hash, tag));
-        CREATE INDEX IF NOT EXISTS tag_index ON tags(tag, hash);
-        CREATE TABLE IF NOT EXISTS tag_categories(
-            key TEXT PRIMARY KEY, label TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('single','multi')));
-        CREATE TABLE IF NOT EXISTS tag_options(
-            tag TEXT PRIMARY KEY, category TEXT NOT NULL REFERENCES tag_categories(key), label TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS hidden_images(hash TEXT PRIMARY KEY REFERENCES images(hash));
-        CREATE TABLE IF NOT EXISTS archive_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS folder_preferences(
-            path TEXT PRIMARY KEY, watch INTEGER NOT NULL DEFAULT 1,
-            inherit INTEGER NOT NULL DEFAULT 1);
-        CREATE TABLE IF NOT EXISTS folder_defaults(
-            path TEXT NOT NULL REFERENCES folder_preferences(path) ON DELETE CASCADE,
-            tag TEXT NOT NULL REFERENCES tag_options(tag) ON DELETE CASCADE,
-            PRIMARY KEY(path,tag));
-        CREATE TABLE IF NOT EXISTS saved_searches(name TEXT PRIMARY KEY COLLATE NOCASE, state TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS tag_aliases(alias TEXT PRIMARY KEY, tag TEXT NOT NULL REFERENCES tag_options(tag) ON DELETE CASCADE);
-        CREATE TABLE IF NOT EXISTS recent_tags(tag TEXT PRIMARY KEY, touched TEXT NOT NULL);
-        CREATE TRIGGER IF NOT EXISTS record_recent_tag AFTER INSERT ON tags BEGIN
-            INSERT INTO recent_tags(tag,touched) VALUES(new.tag,strftime('%Y-%m-%d %H:%M:%f','now'))
-            ON CONFLICT(tag) DO UPDATE SET touched=excluded.touched;
-        END;
-        CREATE TABLE IF NOT EXISTS lore_entries(
-            id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL,
-            tag TEXT UNIQUE REFERENCES tag_options(tag) ON DELETE SET NULL,
-            universe_id INTEGER REFERENCES lore_entries(id) ON DELETE SET NULL,
-            status TEXT NOT NULL DEFAULT 'Unspecified', summary TEXT NOT NULL DEFAULT '',
-            appearance TEXT NOT NULL DEFAULT '', body_html TEXT NOT NULL DEFAULT '',
-            external TEXT NOT NULL DEFAULT '', cover_hash TEXT REFERENCES images(hash) ON DELETE SET NULL,
-            updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-        CREATE TABLE IF NOT EXISTS lore_suppressed(tag TEXT PRIMARY KEY REFERENCES tag_options(tag) ON DELETE CASCADE);
-        CREATE TABLE IF NOT EXISTS lore_images(entry_id INTEGER REFERENCES lore_entries(id) ON DELETE CASCADE,
-            hash TEXT REFERENCES images(hash), position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(entry_id,hash));
-        CREATE TABLE IF NOT EXISTS lore_fields(entry_id INTEGER REFERENCES lore_entries(id) ON DELETE CASCADE,
-            name TEXT COLLATE NOCASE NOT NULL, value TEXT NOT NULL, PRIMARY KEY(entry_id,name));
-        CREATE TABLE IF NOT EXISTS lore_links(source_id INTEGER REFERENCES lore_entries(id) ON DELETE CASCADE,
-            target_id INTEGER REFERENCES lore_entries(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '',
-            PRIMARY KEY(source_id,target_id), CHECK(source_id<>target_id));
-        CREATE TABLE IF NOT EXISTS image_notes(hash TEXT PRIMARY KEY REFERENCES images(hash),
-            notes TEXT NOT NULL DEFAULT '', prompt TEXT NOT NULL DEFAULT '');
-        CREATE TABLE IF NOT EXISTS filename_rules(
-            pattern TEXT NOT NULL, tag TEXT NOT NULL REFERENCES tag_options(tag) ON DELETE CASCADE,
-            PRIMARY KEY(pattern,tag));
-    ''')
-    if not any(r["name"] == "created" for r in db.execute("PRAGMA table_info(paths)")):
-        db.execute("ALTER TABLE paths ADD COLUMN created INTEGER")
-        db.commit()
-    db.create_function("basename", 1, lambda p: os.path.basename(p) if p else "")
-    initialize_categories(db)
-    initialize_world_v7(db)
-    return db
+    return open_archive(DATA, CACHE, DB)
 
 
-def normpath(path):
-    return os.path.normcase(os.path.abspath(path))
 
 
-def is_under(path, root):
-    try:
-        return os.path.commonpath([normpath(path), normpath(root)]) == normpath(root)
-    except ValueError:  # Different Windows drives.
-        return False
 
 
 def unregister_root(db, root):
@@ -320,204 +288,42 @@ class FolderEvents(FileSystemEventHandler):
         if any(p and not is_under(p,DATA) and (event.is_directory or Path(p).suffix.lower() in EXTENSIONS) for p in paths): self.notify(self.root)
 
 
-def normalize_tag(tag):
-    return '_'.join(tag.strip().lower().split())
 
 
 
-def display_name(key):
-    return key.replace('_', ' ').title()
 
 
-def initialize_categories(db):
-    # Additive migration: never rewrite the original tag assignments.
-    with db:
-        if not db.execute("SELECT 1 FROM archive_settings WHERE key='categories_v1'").fetchone():
-            db.executemany('INSERT OR IGNORE INTO tag_categories VALUES(?,?,?)', [
-                ('universe','Universe','single'), ('type','Type','multi'), ('character','Character','multi')])
-            db.executemany('INSERT OR IGNORE INTO tag_options VALUES(?,?,?)', [
-                ('type:environment','type','Environment'), ('type:character','type','Character'),
-                ('type:character_card','type','Card')])
-            db.execute("INSERT INTO archive_settings VALUES('categories_v1','1')")
-        for row in db.execute("SELECT DISTINCT tag FROM tags WHERE instr(tag,':')>0").fetchall():
-            register_tag(db,row['tag'])
-        if not db.execute("SELECT 1 FROM archive_settings WHERE key='starter_tags_v022'").fetchone():
-            seed_starter_tags(db)
-            db.execute("INSERT INTO archive_settings VALUES('starter_tags_v022','1')")
 
 
-def register_tag(db, tag):
-    key, sep, value = tag.partition(':')
-    if not sep or not key or not value or key == 'file':
-        return
-    db.execute('INSERT OR IGNORE INTO tag_categories VALUES(?,?,?)', (key,display_name(key),'multi'))
-    db.execute('INSERT OR IGNORE INTO tag_options VALUES(?,?,?)', (tag,key,display_name(value)))
 
 
 # Display labels and established aliases. Existing keys remain valid for search.
-STARTER_TAGS = {
-    'universe': [], 'character': [], 'story': [], 'race': [],
-    'environment': [(v,normalize_tag(v)) for v in ['Forest','Castle','City','Swamp','Settlement','Village','Interior','Exterior','Library','Study','Throne Room','Dungeon','Ruins','Cavern','Mountains','Sea','Coast','Road','Battlefield','Desert','Plains']],
-    'type': [('Character','character'),('Environment','environment'),('Card','character_card','card'),('Object','object'),('Creature','creature'),('Map','map'),('Group','group'),('Symbol','symbol')],
-    'purpose': [(v,normalize_tag(v)) for v in ['Audiobook Illustration','Thumbnail','Concept Art','Reference','Character Design','Location Design','Cover Art','Banner','Profile Picture']],
-}
 
 
-def seed_starter_tags(db):
-    for key, entries in STARTER_TAGS.items():
-        db.execute('INSERT OR IGNORE INTO tag_categories VALUES(?,?,?)',
-                   (key,display_name(key),'single' if key=='universe' else 'multi'))
-        for label, *aliases in entries:
-            keys=[key+':'+v for v in aliases]
-            existing=db.execute('SELECT tag,label FROM tag_options WHERE category=?',(key,)).fetchall()
-            matches=[r for r in existing if r['tag'] in keys or r['label'].casefold()==label.casefold()]
-            if not matches:
-                db.execute('INSERT OR IGNORE INTO tag_options VALUES(?,?,?)',(keys[0],key,label))
-            else:
-                # Prefer the original stable identifier, including the old short universe key.
-                chosen=next((r for k in keys for r in matches if r['tag']==k),matches[0])
-                if key=='universe':
-                    # Consolidate only clear synonyms of a universe, without losing assignments.
-                    db.execute('UPDATE tag_options SET label=? WHERE tag=?',(label,chosen['tag']))
-                    for other in matches:
-                        if other['tag']==chosen['tag']: continue
-                        db.execute('INSERT OR IGNORE INTO tags(hash,tag) SELECT hash,? FROM tags WHERE tag=?',(chosen['tag'],other['tag']))
-                        db.execute('DELETE FROM tags WHERE tag=?',(other['tag'],))
-                        db.execute('DELETE FROM tag_options WHERE tag=?',(other['tag'],))
-                elif chosen['label'].casefold() in aliases and chosen['tag'] != key+':'+normalize_tag(label):
-                    # Preserve the key, but make obvious abbreviated names readable.
-                    db.execute('UPDATE tag_options SET label=? WHERE tag=?',(label,chosen['tag']))
 
 
-def delete_library_tag(db, tag):
-    with db:
-        preserve_lore_gallery(db,tag)
-        db.execute('DELETE FROM tags WHERE tag=?',(tag,))
-        db.execute('DELETE FROM tag_options WHERE tag=?',(tag,))
-        db.execute('DELETE FROM recent_tags WHERE tag=?',(tag,))
 
 
-def delete_library_category(db, key):
-    with db:
-        for r in db.execute('SELECT tag FROM tag_options WHERE category=?',(key,)).fetchall(): preserve_lore_gallery(db,r['tag'])
-        db.execute('DELETE FROM tags WHERE tag IN (SELECT tag FROM tag_options WHERE category=?)',(key,))
-        db.execute('DELETE FROM tag_options WHERE category=?',(key,))
-        db.execute('DELETE FROM tag_categories WHERE key=?',(key,))
 
 
-def category_options(db, key):
-    return db.execute('SELECT tag,label FROM tag_options WHERE category=? ORDER BY label COLLATE NOCASE,tag',(key,)).fetchall()
 
 
-def set_category(db, ids, key, tag):
-    # Replaces only the selected category, for the selected images.
-    with db:
-        db.executemany('DELETE FROM tags WHERE hash=? AND tag IN (SELECT tag FROM tag_options WHERE category=?)',[(i,key) for i in ids])
-        if tag is not None:
-            db.executemany('INSERT OR IGNORE INTO tags VALUES(?,?)',[(i,tag) for i in ids])
 
 
-def set_option(db, ids, tag, checked):
-    with db:
-        sql = 'INSERT OR IGNORE INTO tags VALUES(?,?)' if checked else 'DELETE FROM tags WHERE hash=? AND tag=?'
-        db.executemany(sql,[(i,tag) for i in ids])
 
 
-def resolve_tag(db, tag):
-    # Existing exact IDs take priority; use the display name or known synonyms otherwise.
-    if db.execute('SELECT 1 FROM tag_options WHERE tag=?',(tag,)).fetchone(): return tag
-    alias=db.execute('SELECT tag FROM tag_aliases WHERE alias=?',(tag,)).fetchone()
-    if alias: return alias['tag']
-    key, sep, value=tag.partition(':')
-    if not sep: return tag
-    options=db.execute('SELECT tag,label FROM tag_options WHERE category=?',(key,)).fetchall()
-    for row in options:
-        if normalize_tag(row['label'])==value: return row['tag']
-    for label,*aliases in STARTER_TAGS.get(key,[]):
-        if value in aliases or value==normalize_tag(label):
-            for row in options:
-                if row['tag'] in [key+':'+a for a in aliases] or row['label'].casefold()==label.casefold():
-                    return row['tag']
-    return tag
 
 
-def assign_tags(db, ids, tags):
-    tags={resolve_tag(db,t) for t in tags}
-    # Keep the old free-text workflow; enforce single-choice categories there too.
-    with db:
-        for tag in tags:
-            register_tag(db,tag)
-        single = {}
-        for tag in tags:
-            key = tag.partition(':')[0]
-            row=db.execute("SELECT c.key FROM tag_options o JOIN tag_categories c ON c.key=o.category WHERE o.tag=? AND c.mode='single'",(tag,)).fetchone()
-            if row:
-                if key in single and single[key]!=tag:
-                    raise ValueError('Only one option can be assigned for '+key+'.')
-                single[key]=tag
-        for key in single:
-            db.executemany('DELETE FROM tags WHERE hash=? AND tag IN (SELECT tag FROM tag_options WHERE category=?)',[(i,key) for i in ids])
-        db.executemany('INSERT OR IGNORE INTO tags VALUES(?,?)',[(i,t) for i in ids for t in tags])
 
 
-def change_category_mode(db, key, mode):
-    if mode=='single':
-        conflict=db.execute('''SELECT 1 FROM tags t JOIN tag_options o ON o.tag=t.tag
-            WHERE o.category=? GROUP BY t.hash HAVING count(*)>1 LIMIT 1''',(key,)).fetchone()
-        if conflict:
-            raise ValueError('Some images already have multiple options in this category. Remove the extra assignments before switching to single choice.')
-    with db:
-        db.execute('UPDATE tag_categories SET mode=? WHERE key=?',(mode,key))
 
 
-def save_aliases(db,tag,aliases):
-    category=tag.partition(':')[0]; clean=set()
-    for raw in aliases:
-        alias=normalize_tag(raw)
-        if not alias: continue
-        if ':' not in alias: alias=category+':'+alias
-        if alias==tag or alias.partition(':')[0]!=category or any(c in alias for c in ('"',"'",',',chr(92))): raise ValueError('Use a distinct alias in the same category without quotes or commas.')
-        if db.execute('SELECT 1 FROM tag_options WHERE tag=? UNION SELECT 1 FROM tags WHERE tag=?',(alias,alias)).fetchone(): raise ValueError('Alias is an existing tag: '+alias)
-        resolved=resolve_tag(db,alias)
-        if resolved not in (alias,tag): raise ValueError('Alias already refers to another tag: '+alias)
-        clean.add(alias)
-    with db:
-        db.execute('DELETE FROM tag_aliases WHERE tag=?',(tag,))
-        db.executemany('INSERT INTO tag_aliases VALUES(?,?)',[(a,tag) for a in clean])
 
 
-def merge_tag(db,source,target):
-    rows=db.execute('SELECT tag,category FROM tag_options WHERE tag IN (?,?)',(source,target)).fetchall()
-    if len(rows)!=2 or rows[0]['category']!=rows[1]['category']: raise ValueError('Choose two distinct tags in the same category.')
-    with db:
-        preserve_lore_gallery(db,source)
-        db.execute('INSERT OR IGNORE INTO tags(hash,tag) SELECT hash,? FROM tags WHERE tag=?',(target,source))
-        db.execute('DELETE FROM tags WHERE tag=?',(source,))
-        for table,key in [('folder_defaults','path'),('filename_rules','pattern')]:
-            db.execute(f'INSERT OR IGNORE INTO {table}({key},tag) SELECT {key},? FROM {table} WHERE tag=?',(target,source))
-        db.execute('UPDATE tag_aliases SET tag=? WHERE tag=?',(target,source))
-        old_profile=db.execute('SELECT id FROM lore_entries WHERE tag=?',(source,)).fetchone()
-        new_profile=db.execute('SELECT id FROM lore_entries WHERE tag=?',(target,)).fetchone()
-        if old_profile:
-            if not new_profile: db.execute('UPDATE lore_entries SET tag=? WHERE id=?',(target,old_profile['id']))
-            else:
-                # Preserve both written entries instead of silently merging conflicting lore.
-                db.execute('INSERT OR IGNORE INTO lore_links VALUES(?,?,?)',(old_profile['id'],new_profile['id'],'Merged tag → related profile'))
-        db.execute('DELETE FROM tag_options WHERE tag=?',(source,))
-        db.execute('INSERT OR REPLACE INTO tag_aliases VALUES(?,?)',(source,target))
-        db.execute('DELETE FROM recent_tags WHERE tag=?',(source,))
 
 
-def tag_catalog(db):
-    return db.execute("""SELECT t.tag, o.category, coalesce(o.label,t.tag) label, count(a.hash) n
-        FROM (SELECT tag FROM tags UNION SELECT tag FROM tag_options) t
-        LEFT JOIN tag_options o ON o.tag=t.tag LEFT JOIN tags a ON a.tag=t.tag
-        GROUP BY t.tag,o.category,o.label ORDER BY coalesce(o.label,t.tag) COLLATE NOCASE,t.tag""").fetchall()
 
 
-def save_search(db,name,state):
-    if not name.strip(): raise ValueError('Enter a name.')
-    with db: db.execute('INSERT INTO saved_searches VALUES(?,?) ON CONFLICT(name) DO UPDATE SET state=excluded.state',(name.strip(),json.dumps(state)))
 
 
 class TagManager(QDialog):
@@ -666,88 +472,13 @@ class TagManager(QDialog):
             QMessageBox.warning(self,'Cannot change selection style',str(exc)); self.load_category()
 
 
-def search_query(text, missing=False, favorites=False, show_hidden=False, db=None, mode='all'):
-    clauses = []
-    if not show_hidden:
-        clauses.append('NOT EXISTS (SELECT 1 FROM hidden_images h WHERE h.hash=i.hash)')
-    params = []
-    if not missing:
-        clauses.append('EXISTS (SELECT 1 FROM paths p WHERE p.hash=i.hash AND p.present=1)')
-    if favorites:
-        clauses.append("EXISTS (SELECT 1 FROM tags t WHERE t.hash=i.hash AND t.tag='favorite')")
-    positives=[]; positive_params=[]
-    for token in shlex.split(text):
-        negative = token.startswith('-') and len(token)>1
-        term = token[1:] if negative else token
-        if term.lower().startswith('file:'):
-            term = term[5:]
-            clause = 'EXISTS (SELECT 1 FROM paths p WHERE p.hash=i.hash AND instr(lower(p.path),lower(?))>0)'
-        else:
-            term = normalize_tag(term)
-            if db is not None: term=resolve_tag(db,term)
-            clause = 'EXISTS (SELECT 1 FROM tags t WHERE t.hash=i.hash AND t.tag=?)'
-        if not negative and mode=='any':
-            positives.append(clause); positive_params.append(term)
-        else:
-            clauses.append(('NOT ' if negative else '') + clause); params.append(term)
-    if positives:
-        clauses.append('('+' OR '.join(positives)+')'); params.extend(positive_params)
-    return (' WHERE ' + ' AND '.join(clauses) if clauses else ''), params
 
 
 
-def organization_query(text,missing,favorites,show_hidden,db,folder=None,smart='all',mode='all',filters=None):
-    where,params=search_query(text,missing or smart in ('missing','hidden'),favorites or smart=='favorites',show_hidden or smart=='hidden',db,mode)
-    clauses=[]
-    if folder:
-        root=normpath(folder); prefix=root.rstrip(os.sep)+os.sep
-        clauses.append('EXISTS (SELECT 1 FROM paths p WHERE p.hash=i.hash '+('' if missing or smart in ('missing','hidden') else 'AND p.present=1 ')+'AND substr(p.path,1,?)=?)')
-        params.extend([len(prefix),prefix])
-    extra={
-        'recent': "i.added>=datetime('now','-7 days')",
-        'untagged': 'NOT EXISTS (SELECT 1 FROM tags t WHERE t.hash=i.hash)',
-        'unidentified': "EXISTS (SELECT 1 FROM tags t WHERE t.hash=i.hash AND t.tag IN ('type:character','type:character_card','type:card')) AND NOT EXISTS (SELECT 1 FROM tags t JOIN tag_options o ON o.tag=t.tag WHERE t.hash=i.hash AND o.category='character')",
-        'canonical': "EXISTS (SELECT 1 FROM tags t WHERE t.hash=i.hash AND t.tag='canonical_reference')",
-        'missing': 'NOT EXISTS (SELECT 1 FROM paths p WHERE p.hash=i.hash AND p.present=1)',
-        'hidden': 'EXISTS (SELECT 1 FROM hidden_images h WHERE h.hash=i.hash)',
-    }.get(smart)
-    if extra: clauses.append(extra)
-    f=filters or {}
-    orientation={'landscape':'i.width>i.height','portrait':'i.height>i.width','square':'i.width=i.height'}.get(f.get('orientation'))
-    if orientation: clauses.append(orientation)
-    for dim in ('width','height'):
-        if f.get(dim,0)>0: clauses.append('i.'+dim+'>=?'); params.append(int(f[dim]))
-    fmt=f.get('format','')
-    if fmt:
-        extensions=['.jpg','.jpeg'] if fmt=='jpeg' else ['.tif','.tiff'] if fmt=='tiff' else ['.'+fmt]
-        clauses.append('EXISTS (SELECT 1 FROM paths p WHERE p.hash=i.hash '+('' if missing or smart in ('missing','hidden') else 'AND p.present=1 ')+'AND ('+' OR '.join('lower(substr(p.path,-?))=?' for _ in extensions)+'))')
-        for ext in extensions: params.extend([len(ext),ext])
-    if f.get('category'):
-        clauses.append('NOT EXISTS (SELECT 1 FROM tags t JOIN tag_options o ON o.tag=t.tag WHERE t.hash=i.hash AND o.category=?)'); params.append(f['category'])
-    if clauses: where+=(' AND ' if where else ' WHERE ')+' AND '.join('('+c+')' for c in clauses)
-    return where,params
 
 
-def filename_key(value):
-    return re.sub(r'[^\w]+',' ',value.casefold().replace('_',' ')).strip()
 
 
-def filename_suggestions(db,path):
-    name=filename_key(Path(path).stem); compact=name.replace(' ',''); words=' '+name+' '
-    result=set()
-    for r in db.execute('SELECT pattern,tag FROM filename_rules'):
-        pattern=filename_key(r['pattern'])
-        if pattern and pattern in name: result.add(r['tag'])
-    for r in db.execute("SELECT tag,label,category FROM tag_options WHERE category IN ('character','story','environment','purpose')"):
-        label=filename_key(r['label']); key=filename_key(r['tag'].partition(':')[2])
-        aliases={label,key}
-        aliases.update(filename_key(a['alias'].partition(':')[2]) for a in db.execute('SELECT alias FROM tag_aliases WHERE tag=?',(r['tag'],)))
-        for title,*vals in STARTER_TAGS.get(r['category'],[]):
-            if r['tag'].partition(':')[2] in vals or title.casefold()==r['label'].casefold(): aliases.update(filename_key(v) for v in vals)
-        for alias in aliases:
-            if not alias or len(alias)<3: continue
-            if (' '+alias+' ' in words) or (len(alias.replace(' ',''))>=5 and alias.replace(' ','')==compact): result.add(r['tag']); break
-    return sorted(result)
 
 
 class FolderRuleDialog(QDialog):
@@ -831,39 +562,10 @@ QProgressBar::chunk {background:#d6b36a;}
 
 
 
-SORTS = [
-    ('Newest indexed', 'i.added DESC,i.rowid DESC'),
-    ('Oldest indexed', 'i.added ASC,i.rowid ASC'),
-    ('Filename A–Z', 'basename(path) COLLATE NOCASE,path COLLATE NOCASE,i.hash'),
-    ('Filename Z–A', 'basename(path) COLLATE NOCASE DESC,path COLLATE NOCASE,i.hash'),
-    ('Newest created', 'created IS NULL,created DESC,i.hash'),
-    ('Oldest created', 'created IS NULL,created ASC,i.hash'),
-    ('Newest modified', 'modified IS NULL,modified DESC,i.hash'),
-    ('Oldest modified', 'modified IS NULL,modified ASC,i.hash'),
-    ('Largest dimensions', 'i.width*i.height DESC,i.width DESC,i.hash'),
-    ('Smallest dimensions', 'i.width*i.height ASC,i.width ASC,i.hash'),
-    ('Width (largest first)', 'i.width DESC,i.height DESC,i.hash'),
-    ('Height (largest first)', 'i.height DESC,i.width DESC,i.hash'),
-]
 
 
-def gallery_rows(db, where, params, sort, limit=None, offset=0):
-    sql = """SELECT i.hash,i.width,i.height,i.added,
-        (SELECT p.path FROM paths p WHERE p.hash=i.hash ORDER BY p.present DESC,p.path LIMIT 1) path,
-        (SELECT p.created FROM paths p WHERE p.hash=i.hash ORDER BY p.present DESC,p.path LIMIT 1) created,
-        (SELECT p.mtime FROM paths p WHERE p.hash=i.hash ORDER BY p.present DESC,p.path LIMIT 1) modified,
-        EXISTS(SELECT 1 FROM paths p WHERE p.hash=i.hash AND p.present=1) available,
-        EXISTS(SELECT 1 FROM hidden_images h WHERE h.hash=i.hash) hidden
-        FROM images i""" + where + ' ORDER BY ' + SORTS[sort][1]
-    if limit is not None:
-        sql += ' LIMIT ? OFFSET ?'; params = (*params,limit,offset)
-    return db.execute(sql,params).fetchall()
 
 
-def date_label(ns):
-    if ns is None: return 'Unknown'
-    try: return datetime.fromtimestamp(ns / 1e9).strftime('%Y-%m-%d %H:%M')
-    except (ValueError, OverflowError, OSError): return 'Unknown'
 
 
 class MasonryTile(QFrame):
@@ -1052,13 +754,6 @@ LORE_STATUS = ('Unspecified','Established','Tentative','Deprecated','Abandoned')
 LORE_TAG_TYPES = {'universe':'Universe','character':'Character','story':'Story','race':'Race'}
 
 
-def preserve_lore_gallery(db,tag):
-    row=db.execute('SELECT id FROM lore_entries WHERE tag=?',(tag,)).fetchone()
-    if not row: return
-    # Called within the enclosing tag operation's transaction; never commit separately.
-    position=db.execute('SELECT coalesce(max(position),-1)+1 FROM lore_images WHERE entry_id=?',(row[0],)).fetchone()[0]
-    for n,r in enumerate(db.execute('SELECT hash FROM tags WHERE tag=? ORDER BY hash',(tag,)).fetchall()):
-        db.execute('INSERT OR IGNORE INTO lore_images(entry_id,hash,position) VALUES(?,?,?)',(row[0],r[0],position+n))
 
 
 def sync_lore_profiles(db):
@@ -1520,84 +1215,12 @@ def entry_html(data):
 
 
 # v0.7 — structured worldbuilding and stable, package-ready identifiers.
-TEMPLATE_DEFAULTS = {
-    'Character': ['Full name','Aliases','Race','Affiliation','Abilities','Appearance','Personality','Motivation','Status','Associated stories'],
-    'Race': ['Origin','Anatomy','Lifespan','Abilities','Limitations','Culture','Religion'],
-    'Location': ['Region','Population','Government','Architecture','History','Inhabitants'],
-    'Metaphysics': ['Definition','Origin','Mechanics','Limitations','Exceptions','Consequences'],
-    'History': ['Era','Date','Participants','Causes','Outcome','Consequences'],
-    'Story': ['Genre','Narrative period','Main characters','Publication status'],
-    'Faction': ['Purpose','Leadership','Membership','Allies','Rivals'],
-    'Universe': ['Genre','Premise','Themes'],
-}
-REV_FIELDS = ('title','status','summary','appearance','body_html','external')
 
-def initialize_world_v7(db):
-    db.executescript('''
-    CREATE TABLE IF NOT EXISTS lore_identity(
-        entry_id INTEGER PRIMARY KEY REFERENCES lore_entries(id) ON DELETE CASCADE,
-        uuid TEXT NOT NULL UNIQUE, visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private','public')));
-    CREATE TRIGGER IF NOT EXISTS lore_identity_create AFTER INSERT ON lore_entries BEGIN
-        INSERT OR IGNORE INTO lore_identity(entry_id,uuid) VALUES(new.id,lower(hex(randomblob(16))));
-    END;
-    INSERT OR IGNORE INTO lore_identity(entry_id,uuid) SELECT id,lower(hex(randomblob(16))) FROM lore_entries;
-    CREATE TABLE IF NOT EXISTS lore_templates(name TEXT PRIMARY KEY COLLATE NOCASE, fields TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS lore_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT,
-        entry_id INTEGER NOT NULL REFERENCES lore_entries(id) ON DELETE CASCADE,
-        created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, note TEXT NOT NULL, snapshot TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS lore_revisions_entry ON lore_revisions(entry_id,id);
-    CREATE TABLE IF NOT EXISTS timelines(id INTEGER PRIMARY KEY AUTOINCREMENT,
-        universe_id INTEGER NOT NULL REFERENCES lore_entries(id) ON DELETE CASCADE,
-        title TEXT NOT NULL COLLATE NOCASE, uuid TEXT NOT NULL UNIQUE, UNIQUE(universe_id,title));
-    CREATE TABLE IF NOT EXISTS timeline_events(id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timeline_id INTEGER NOT NULL REFERENCES timelines(id) ON DELETE CASCADE,
-        entry_id INTEGER NOT NULL REFERENCES lore_entries(id) ON DELETE CASCADE,
-        position INTEGER NOT NULL, era TEXT NOT NULL DEFAULT '', date_label TEXT NOT NULL DEFAULT '',
-        prerequisite INTEGER REFERENCES timeline_events(id) ON DELETE SET NULL,
-        UNIQUE(timeline_id,entry_id));
-    CREATE TABLE IF NOT EXISTS lore_wiki_links(source_id INTEGER NOT NULL REFERENCES lore_entries(id) ON DELETE CASCADE,
-        target_id INTEGER NOT NULL REFERENCES lore_entries(id) ON DELETE CASCADE, PRIMARY KEY(source_id,target_id));
-    ''')
-    with db:
-        if not db.execute("SELECT 1 FROM archive_settings WHERE key='v7_templates'").fetchone():
-            db.executemany('INSERT OR IGNORE INTO lore_templates VALUES(?,?)',[(k,json.dumps(v)) for k,v in TEMPLATE_DEFAULTS.items()])
-            db.execute("INSERT INTO archive_settings VALUES('v7_templates','1')")
-        if not db.execute("SELECT 1 FROM archive_settings WHERE key='v7_wiki_migration'").fetchone():
-            for r in db.execute('SELECT id,body_html FROM lore_entries').fetchall():
-                sync_wiki_links(db,r['id'],r['body_html'])
-            db.execute("INSERT INTO archive_settings VALUES('v7_wiki_migration','1')")
 
-def snapshot_lore(db,eid):
-    r=db.execute('SELECT * FROM lore_entries WHERE id=?',(eid,)).fetchone()
-    if r is None: return None
-    return {**{k:r[k] for k in REV_FIELDS},'fields':[dict(f) for f in db.execute('SELECT name,value FROM lore_fields WHERE entry_id=? ORDER BY name COLLATE NOCASE',(eid,))]}
 
-def record_lore_revision(db,eid,note):
-    data=snapshot_lore(db,eid)
-    if data is None: return False
-    raw=json.dumps(data,ensure_ascii=False,sort_keys=True)
-    latest=db.execute('SELECT snapshot FROM lore_revisions WHERE entry_id=? ORDER BY id DESC LIMIT 1',(eid,)).fetchone()
-    if latest and latest[0]==raw: return False
-    db.execute('INSERT INTO lore_revisions(entry_id,note,snapshot) VALUES(?,?,?)',(eid,note,raw)); return True
 
-def wiki_targets(body):
-    return set(re.findall(r'solarentry:([0-9a-f]{32})(?![0-9a-f])',body or ''))
 
-def sync_wiki_links(db,eid,body):
-    db.execute('DELETE FROM lore_wiki_links WHERE source_id=?',(eid,))
-    for uid in wiki_targets(body):
-        r=db.execute('SELECT entry_id FROM lore_identity WHERE uuid=?',(uid,)).fetchone()
-        if r and r[0]!=eid: db.execute('INSERT OR IGNORE INTO lore_wiki_links VALUES(?,?)',(eid,r[0]))
 
-def resolve_wiki_title(db,title,source):
-    rows=db.execute('SELECT e.id,e.title,e.universe_id,i.uuid FROM lore_entries e JOIN lore_identity i ON i.entry_id=e.id WHERE e.title=? COLLATE NOCASE',(title.strip(),)).fetchall()
-    if len(rows)==1: return rows[0]
-    owner=db.execute('SELECT universe_id,kind FROM lore_entries WHERE id=?',(source,)).fetchone()
-    if owner:
-        scope=source if owner['kind']=='Universe' else owner['universe_id']
-        matches=[r for r in rows if scope is not None and (r['universe_id']==scope or r['id']==scope)]
-        if len(matches)==1: return matches[0]
-    return None
 
 def timeline_rows(db,tid):
     return db.execute('''SELECT t.*,e.title,e.kind FROM timeline_events t JOIN lore_entries e ON e.id=t.entry_id WHERE t.timeline_id=? ORDER BY t.position,t.id''',(tid,)).fetchall()

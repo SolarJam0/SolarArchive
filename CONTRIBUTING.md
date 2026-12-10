@@ -6,7 +6,7 @@ This is an internal release candidate. External contributions should begin only 
 
 1. Create a branch from `main` (for example `fix/export-progress`).
 2. Keep changes focused. Document any database migration or package-format change.
-3. Run `python -m unittest -v test_solarworld test_release_paths test_creator` in the configured virtual environment.
+3. Run `python -m unittest -v test_solarworld test_release_paths test_creator test_archive_core` in the configured virtual environment.
 4. Test affected GUI workflows on Windows using disposable data; never test destructive changes on the only copy of a real archive.
 5. Open a pull request explaining the change, tests and known limitations.
 
