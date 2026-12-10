@@ -90,3 +90,18 @@ def resolve_wiki_title(db,title,source):
         matches=[r for r in rows if scope is not None and (r['universe_id']==scope or r['id']==scope)]
         if len(matches)==1: return matches[0]
     return None
+
+
+from archive_search import gallery_rows
+
+def lore_gallery(db,entry_id):
+    entry=db.execute('SELECT * FROM lore_entries WHERE id=?',(entry_id,)).fetchone()
+    if not entry: return []
+    rows=gallery_rows(db," WHERE (EXISTS(SELECT 1 FROM lore_images li WHERE li.entry_id=? AND li.hash=i.hash) OR EXISTS(SELECT 1 FROM tags t WHERE t.hash=i.hash AND t.tag=?))",(entry_id,entry['tag']),0)
+    order={r['hash']:r['position'] for r in db.execute('SELECT hash,position FROM lore_images WHERE entry_id=?',(entry_id,))}
+    return sorted(rows,key=lambda r:(r['hash'] not in order,order.get(r['hash'],0)))
+
+
+def timeline_rows(db,tid):
+    return db.execute('''SELECT t.*,e.title,e.kind FROM timeline_events t JOIN lore_entries e ON e.id=t.entry_id WHERE t.timeline_id=? ORDER BY t.position,t.id''',(tid,)).fetchall()
+

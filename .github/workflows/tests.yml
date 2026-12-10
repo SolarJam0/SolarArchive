@@ -16,4 +16,4 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_core
+      - run: python -m unittest -v test_solarworld test_release_paths test_creator test_archive_core test_archive_services

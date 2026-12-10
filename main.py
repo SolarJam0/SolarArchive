@@ -76,6 +76,10 @@ from archive_lore import (
     resolve_wiki_title,
 )
 from archive_database import open_archive
+import archive_index
+from archive_index import EXTENSIONS, unregister_root, folder_defaults_for, save_folder_preferences, apply_folder_defaults
+from archive_lore import lore_gallery, timeline_rows
+from archive_publish import package_candidates, package_assets, package_image, write_world_package
 from PySide6.QtCore import Qt, QSize, QThread, Signal, QUrl, QFile, QTimer, QSettings, QByteArray, QItemSelectionModel, QRegularExpression, QLockFile
 from PySide6.QtGui import QIcon, QPixmap, QImage, QDesktopServices, QShortcut, QKeySequence, QImageReader, QPainter, QTextCharFormat, QFont, QTextCursor, QTextDocument, QTextListFormat, QTextImageFormat, QColor, QBrush, QPen
 from PySide6.QtWidgets import (
@@ -89,7 +93,6 @@ BASE = Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else
 HOME, DATA, EXPORTS, INSTALLED = locations(BASE, getattr(sys,'frozen',False))
 CACHE = DATA / 'thumbnails'
 DB = DATA / 'archive.sqlite3'
-EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.tif', '.tiff', '.avif'}
 PAGE_SIZE = 160
 
 
@@ -101,39 +104,16 @@ def connect():
 
 
 
-def unregister_root(db, root):
-    """Remove a scan root, not files, hashes, tags, or thumbnail records."""
-    with db:
-        db.execute('DELETE FROM roots WHERE path=?', (root,))
-        remaining = [r['path'] for r in db.execute('SELECT path FROM roots')]
-        inactive = [(r['path'],) for r in db.execute('SELECT path FROM paths WHERE present=1')
-                    if not any(is_under(r['path'], other) for other in remaining)]
-        db.executemany('UPDATE paths SET present=0 WHERE path=?', inactive)
-        for row in db.execute('SELECT path FROM folder_preferences').fetchall():
-            if not any(is_under(row['path'],other) for other in remaining):
-                db.execute('DELETE FROM folder_preferences WHERE path=?',(row['path'],))
-    return len(inactive)
 
 
 
 
 def thumb_path(digest):
-    return CACHE / (digest + '.jpg')
+    return archive_index.thumb_path(CACHE, digest)
 
 
 def inspect_image(path, digest):
-    with Image.open(path) as source:
-        im = ImageOps.exif_transpose(source)
-        width, height = im.size
-        im.thumbnail((320, 320), Image.Resampling.LANCZOS)
-        rgba = im.convert('RGBA')
-        bg = Image.new('RGBA', rgba.size, '#222222')
-        bg.alpha_composite(rgba)
-        dest = thumb_path(digest)
-        tmp = dest.with_suffix('.tmp')
-        bg.convert('RGB').save(tmp, 'JPEG', quality=83)
-        os.replace(tmp, dest)
-    return width, height
+    return archive_index.inspect_image(CACHE, path, digest)
 
 
 def backup_database(force=False):
@@ -161,107 +141,18 @@ def backup_database(force=False):
         if tmp.exists(): tmp.unlink()
 
 
-def folder_defaults_for(db,path):
-    directory=normpath(os.path.dirname(path))
-    rows=db.execute("""SELECT f.path,f.inherit,d.tag,o.category,c.mode
-        FROM folder_preferences f JOIN folder_defaults d ON d.path=f.path
-        JOIN tag_options o ON o.tag=d.tag JOIN tag_categories c ON c.key=o.category
-        ORDER BY length(f.path),f.path,d.tag""").fetchall()
-    single={}; multi=set()
-    for r in rows:
-        if directory!=r['path'] and not (r['inherit'] and is_under(directory,r['path'])): continue
-        if r['mode']=='single': single[r['category']]=r['tag']
-        else: multi.add(r['tag'])
-    return sorted(multi | set(single.values()))
 
 
-def save_folder_preferences(db,path,watch,inherit,tags):
-    path=normpath(path)
-    with db:
-        db.execute('INSERT INTO folder_preferences VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET watch=excluded.watch,inherit=excluded.inherit',(path,int(watch),int(inherit)))
-        db.execute('DELETE FROM folder_defaults WHERE path=?',(path,))
-        db.executemany('INSERT INTO folder_defaults VALUES(?,?)',[(path,t) for t in set(tags)])
 
 
-def apply_folder_defaults(db,digest,path):
-    # Only called for genuinely new hashes. Existing records are never retagged by scans.
-    tags=folder_defaults_for(db,path)
-    db.executemany('INSERT OR IGNORE INTO tags VALUES(?,?)',[(digest,t) for t in tags])
-    return len(tags)
 
 
 def relocate_root(db,old,new):
-    old,new=normpath(old),normpath(new)
-    if old==new: return
-    if is_under(old,new) or is_under(new,old): raise ValueError('Choose a separate destination, not a parent or child of the old folder.')
-    if not os.path.isdir(new): raise ValueError('Destination folder is unavailable.')
-    if is_under(new,DATA): raise ValueError('Choose an original image folder, not the archive cache.')
-    with db:
-        if not db.execute('SELECT 1 FROM roots WHERE path=?',(old,)).fetchone(): raise ValueError('Select an indexed root.')
-        db.execute('INSERT OR IGNORE INTO roots VALUES(?)',(new,))
-        for r in db.execute('SELECT * FROM folder_preferences').fetchall():
-            if not is_under(r['path'],old): continue
-            dest=normpath(os.path.join(new,os.path.relpath(r['path'],old)))
-            if not db.execute('SELECT 1 FROM folder_preferences WHERE path=?',(dest,)).fetchone():
-                db.execute('INSERT INTO folder_preferences VALUES(?,?,?)',(dest,r['watch'],r['inherit']))
-                db.execute('INSERT INTO folder_defaults(path,tag) SELECT ?,tag FROM folder_defaults WHERE path=?',(dest,r['path']))
-        db.execute('DELETE FROM roots WHERE path=?',(old,))
-        remaining=[r['path'] for r in db.execute('SELECT path FROM roots')]
-        db.executemany('UPDATE paths SET present=0 WHERE path=?',[(r['path'],) for r in db.execute('SELECT path FROM paths WHERE present=1') if not any(is_under(r['path'],x) for x in remaining)])
-        for r in db.execute('SELECT path FROM folder_preferences').fetchall():
-            if not any(is_under(r['path'],x) for x in remaining): db.execute('DELETE FROM folder_preferences WHERE path=?',(r['path'],))
+    return archive_index.relocate_root(db,old,new,data=DATA)
 
 
 def scan_roots(db, roots, progress=lambda s: None, cancelled=lambda: False):
-    scanned=errors=autotags=0
-    for root in roots:
-        if cancelled(): break
-        root=normpath(root)
-        if not os.path.isdir(root):
-            errors+=1; progress('Unavailable folder: '+root)
-            # Preserve all metadata; do not pretend disconnected files are available.
-            with db:
-                db.executemany('UPDATE paths SET present=0 WHERE path=?',[(r['path'],) for r in db.execute('SELECT path FROM paths WHERE present=1') if is_under(r['path'],root)])
-            continue
-        seen=set(); incomplete=False
-        def walk_error(exc):
-            nonlocal incomplete,errors
-            incomplete=True; errors+=1
-        for directory,dirs,names in os.walk(root,onerror=walk_error,followlinks=False):
-            dirs[:]=[d for d in dirs if not is_under(os.path.join(directory,d),DATA)]
-            if cancelled(): incomplete=True; break
-            for name in names:
-                if cancelled(): incomplete=True; break
-                if Path(name).suffix.lower() not in EXTENSIONS: continue
-                path=normpath(os.path.join(directory,name))
-                if is_under(path,DATA) or path in seen: continue
-                seen.add(path)
-                try:
-                    stat=os.stat(path); created=getattr(stat,'st_birthtime_ns',None)
-                    if created is None and hasattr(stat,'st_birthtime'): created=int(stat.st_birthtime*1_000_000_000)
-                    previous=db.execute('SELECT hash,size,mtime,present,created FROM paths WHERE path=?',(path,)).fetchone()
-                    if previous and previous['size']==stat.st_size and previous['mtime']==stat.st_mtime_ns and thumb_path(previous['hash']).is_file():
-                        if not previous['present'] or previous['created']!=created:
-                            with db: db.execute('UPDATE paths SET present=1,created=? WHERE path=?',(created,path))
-                    else:
-                        digest=fingerprint(path)
-                        known=db.execute('SELECT hash FROM images WHERE hash=?',(digest,)).fetchone()
-                        dimensions=inspect_image(path,digest) if not known or not thumb_path(digest).is_file() else None
-                        after=os.stat(path)
-                        if (after.st_size,after.st_mtime_ns)!=(stat.st_size,stat.st_mtime_ns): raise OSError('File changed during scan')
-                        with db:
-                            if dimensions:
-                                cur=db.execute('INSERT OR IGNORE INTO images(hash,width,height) VALUES(?,?,?)',(digest,*dimensions))
-                                if cur.rowcount: autotags+=apply_folder_defaults(db,digest,path)
-                            db.execute("""INSERT INTO paths(path,hash,size,mtime,present,created) VALUES(?,?,?,?,1,?)
-                                ON CONFLICT(path) DO UPDATE SET hash=excluded.hash,size=excluded.size,mtime=excluded.mtime,present=1,created=excluded.created""",(path,digest,stat.st_size,stat.st_mtime_ns,created))
-                    scanned+=1
-                except (OSError,ValueError,Image.DecompressionBombError,SyntaxError): errors+=1
-                if (scanned+errors)%25==0: progress(f'Indexed {scanned:,} files · {autotags:,} default tags · {errors} skipped')
-        if not incomplete:
-            with db:
-                db.executemany('UPDATE paths SET present=0 WHERE path=?',[(r['path'],) for r in db.execute('SELECT path FROM paths WHERE present=1') if is_under(r['path'],root) and r['path'] not in seen])
-    return scanned,errors
+    return archive_index.scan_roots(db,roots,progress,cancelled,data=DATA,cache=CACHE)
 
 
 class Scanner(QThread):
@@ -765,12 +656,6 @@ def sync_lore_profiles(db):
                 db.execute('INSERT INTO lore_entries(kind,title,tag) VALUES(?,?,?)',(kind,row['label'],row['tag']))
 
 
-def lore_gallery(db,entry_id):
-    entry=db.execute('SELECT * FROM lore_entries WHERE id=?',(entry_id,)).fetchone()
-    if not entry: return []
-    rows=gallery_rows(db," WHERE (EXISTS(SELECT 1 FROM lore_images li WHERE li.entry_id=? AND li.hash=i.hash) OR EXISTS(SELECT 1 FROM tags t WHERE t.hash=i.hash AND t.tag=?))",(entry_id,entry['tag']),0)
-    order={r['hash']:r['position'] for r in db.execute('SELECT hash,position FROM lore_images WHERE entry_id=?',(entry_id,))}
-    return sorted(rows,key=lambda r:(r['hash'] not in order,order.get(r['hash'],0)))
 
 
 def link_lore_images(db,entry_id,hashes):
@@ -1222,8 +1107,6 @@ def entry_html(data):
 
 
 
-def timeline_rows(db,tid):
-    return db.execute('''SELECT t.*,e.title,e.kind FROM timeline_events t JOIN lore_entries e ON e.id=t.entry_id WHERE t.timeline_id=? ORDER BY t.position,t.id''',(tid,)).fetchall()
 
 def timeline_add(db,tid,eid,era='',date=''):
     scope=db.execute('SELECT universe_id FROM timelines WHERE id=?',(tid,)).fetchone()
@@ -1628,48 +1511,6 @@ class LorePanelV7(LorePanel):
 
 
 
-def package_candidates(db,universe_id):
-    rows=db.execute("""SELECT e.*,i.uuid,i.visibility FROM lore_entries e JOIN lore_identity i ON i.entry_id=e.id
-       WHERE (e.id=? AND e.kind='Universe') OR (e.universe_id=? AND e.kind<>'Universe') ORDER BY e.kind,e.title""",(universe_id,universe_id)).fetchall()
-    return [dict(r) for r in rows if r['visibility']=='public']
-
-
-def package_assets(db,entries,check=None):
-    """Return available associated/inline/cover images; no private metadata exported."""
-    found={}
-    for e in entries:
-        if check: check()
-        hashes={r['hash'] for r in lore_gallery(db,e['id']) if not r['hidden']}
-        hashes.update(re.findall(r'solarimage:([0-9a-f]{64})',e['body_html']))
-        if e['cover_hash']: hashes.add(e['cover_hash'])
-        for h in sorted(hashes):
-            if not world_hash(h): continue
-            if db.execute('SELECT 1 FROM hidden_images WHERE hash=?',(h,)).fetchone(): continue
-            r=db.execute('SELECT path FROM paths WHERE hash=? AND present=1 ORDER BY path LIMIT 1',(h,)).fetchone()
-            if r:
-                found.setdefault(h,{'label':Path(r[0]).name,'entries':[]})['entries'].append(e['title'])
-    return found
-
-
-def package_image(db,digest):
-    """Re-encode still images with no source EXIF, prompts, filenames or metadata."""
-    import io
-    for r in db.execute('SELECT path FROM paths WHERE hash=? AND present=1 ORDER BY path',(digest,)):
-        try:
-            p=Path(r[0]);
-            if p.stat().st_size>WORLD_ASSET_LIMIT: continue
-            raw=p.read_bytes()
-            if len(raw)>WORLD_ASSET_LIMIT or hashlib.sha256(raw).hexdigest()!=digest: continue
-            with Image.open(io.BytesIO(raw)) as source:
-                if source.width*source.height>WORLD_PIXELS: continue
-                image=ImageOps.exif_transpose(source).convert('RGBA' if 'A' in source.getbands() or 'transparency' in source.info else 'RGB')
-                # Copy pixels into a fresh image so Pillow does not carry source info.
-                clean=Image.new(image.mode,image.size); clean.paste(image); out=io.BytesIO(); clean.save(out,format='PNG',compress_level=4)
-                result=out.getvalue()
-                if len(result)>WORLD_ASSET_LIMIT: continue
-                return result,clean.width,clean.height
-        except (OSError,ValueError,Image.DecompressionBombError): continue
-    raise ValueError('An approved image is missing, changed, too large or unreadable: '+digest[:12]+'. Rescan or deselect it.')
 
 
 
@@ -1677,66 +1518,10 @@ def package_image(db,digest):
 
 
 
-def write_world_package(db,universe_id,destination,selected_ids,asset_ids,author,edition,include_timelines=False,include_external=False,presentation=None,progress=None,check=None):
-    def report(stage,done,total,detail=""):
-        if check: check()
-        if progress: progress(stage,done,total,detail)
-    report("Preparing export",0,0,"Checking selected public entries and approved artwork…")
-    candidates=package_candidates(db,universe_id); selected=set(selected_ids)
-    rows=[r for r in candidates if r['id'] in selected]; root=next((r for r in rows if r['id']==universe_id),None)
-    if not root or selected!={r['id'] for r in rows}: raise ValueError('Select only public candidates from this universe, including its public Universe entry.')
-    if not author.strip() or not edition.strip(): raise ValueError('Author and edition are required.')
-    if len(rows)>5000: raise ValueError('Too many entries for one package.')
-    available=package_assets(db,rows,check=check); assets=set(asset_ids)
-    if not assets<=set(available): raise ValueError('Some approved images are no longer associated or available.')
-    ids={r['id']:r['uuid'] for r in rows}; uids=set(ids.values()); entries=[]
-    for n,r in enumerate(rows):
-        report("Preparing lore",n,len(rows),r['title'])
-        hlist=[x['hash'] for x in lore_gallery(db,r['id']) if x['hash'] in assets]
-        for h in [r['cover_hash'],*sorted(re.findall(r'solarimage:([0-9a-f]{64})',r['body_html']))]:
-            if h in assets and h not in hlist: hlist.append(h)
-        entries.append({'id':r['uuid'],'kind':r['kind'],'title':r['title'],'status':r['status'],'summary':r['summary'],'appearance':r['appearance'],
-            'body_html':public_html(r['body_html'],uids,assets),'external':r['external'] if include_external else '',
-            'fields':[dict(f) for f in db.execute('SELECT name,value FROM lore_fields WHERE entry_id=? ORDER BY name',(r['id'],))],
-            'images':hlist,'cover':r['cover_hash'] if r['cover_hash'] in assets else None})
-    report("Preparing lore",len(rows),len(rows),"Collecting relationships and timelines…")
-    links=[]
-    for r in db.execute('SELECT source_id,target_id,label FROM lore_links'):
-        if r[0] in ids and r[1] in ids: links.append({'source':ids[r[0]],'target':ids[r[1]],'label':r[2]})
-    timelines=[]
-    if include_timelines:
-        for t in db.execute('SELECT * FROM timelines WHERE universe_id=? ORDER BY title',(universe_id,)):
-            events=[r for r in timeline_rows(db,t['id']) if r['entry_id'] in ids]; event_ids={r['id']:ids[r['entry_id']] for r in events}
-            if events: timelines.append({'id':t['uuid'],'title':t['title'],'events':[{'entry':ids[r['entry_id']],'era':r['era'],'date':r['date_label'],'prerequisite':event_ids.get(r['prerequisite'])} for r in events]})
-    dest=Path(destination); tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
-    manifest={'format':WORLD_FORMAT,'format_version':WORLD_VERSION,'universe':root['uuid'],'title':root['title'],'author':author.strip(),'edition':edition.strip(),'entries':entries,'relationships':links,'timelines':timelines,'assets':{}}
-    if presentation is not None:
-        manifest['presentation']=validate_presentation(presentation, uids, assets)
-        if root['uuid'] in manifest['presentation']['spoilers']: raise ValueError('The universe introduction cannot be a spoiler entry.')
-    total=0
-    try:
-        with zipfile.ZipFile(tmp,'w',compression=zipfile.ZIP_STORED,allowZip64=True) as z:
-            report("Encoding artwork",0,len(assets),"Preparing approved images…")
-            for n,h in enumerate(sorted(assets)):
-                report("Encoding artwork",n,len(assets),available[h]['label'])
-                try: raw,w,height=package_image(db,h)
-                except ValueError as exc: raise ValueError(available[h]['label']+': '+str(exc)) from exc
-                total+=len(raw)
-                if total>WORLD_TOTAL_LIMIT: raise ValueError('Package exceeds the 1 GiB uncompressed limit.')
-                manifest['assets'][h]={'sha256':hashlib.sha256(raw).hexdigest(),'width':w,'height':height,'bytes':len(raw)}
-                z.writestr('assets/'+h+'.png',raw)
-                report("Encoding artwork",n+1,len(assets),available[h]['label'])
-            report("Writing manifest",0,0,"Writing public lore and package metadata…")
-            data=json.dumps(manifest,ensure_ascii=False,indent=2).encode('utf-8')
-            if len(data)>WORLD_MANIFEST_LIMIT or total+len(data)>WORLD_TOTAL_LIMIT: raise ValueError('Package exceeds format size limits.')
-            z.writestr('manifest.json',data)
-        report("Validating package",0,len(assets),"Checking package structure and artwork…")
-        read_world_package(tmp,verify_images=True,progress=report,check=check)
-        report("Finalizing",0,0,"Saving validated package…")
-        os.replace(tmp,dest)
-    finally:
-        if tmp.exists(): tmp.unlink()
-    return manifest
+
+
+
+
 
 
 
