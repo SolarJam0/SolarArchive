@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Data-only SolarWorld validation and import. No Qt or creator database access."""
 from __future__ import annotations
 import hashlib, html, json, re, time, uuid, zipfile, os

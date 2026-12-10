@@ -1,5 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Build a clean Windows x64 release locally. Never package the creator's data."""
-import argparse, importlib.metadata as metadata, os, shutil, struct, subprocess, sys, tempfile
+import argparse, hashlib, importlib.metadata as metadata, json, os, platform, shutil, struct, subprocess, sys, tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -21,21 +22,65 @@ def find_iscc(explicit=None):
     return None
 
 
-def collect_notices(out):
-    # Collect notices available in Python package metadata, not a full legal review.
+LICENSE_DOCUMENTS = ('LICENSE', 'COPYRIGHT.md', 'CONTENT_RIGHTS.md', 'THIRD_PARTY_NOTICES.md')
+
+
+def file_sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def copy_license_documents(bundle):
+    for name in LICENSE_DOCUMENTS:
+        shutil.copy2(BASE/name, bundle/name)
+    (bundle/'docs').mkdir(exist_ok=True)
+    shutil.copy2(BASE/'docs/licensing.md', bundle/'docs/licensing.md')
+
+
+def collect_notices(out, iscc=None):
+    # Preliminary evidence, not a complete list of shipped components.
     folder=out/'third-party-notices'; folder.mkdir()
     lines=[]
-    for name in ('PySide6','PySide6_Essentials','PySide6_Addons','PySide6_WebEngine','PySide6_Pdf','shiboken6','Pillow','watchdog','pyinstaller','pyinstaller-hooks-contrib'):
+    names=('PySide6','PySide6_Essentials','PySide6_Addons','PySide6_WebEngine','PySide6_Pdf','shiboken6','Pillow','watchdog','pyinstaller','pyinstaller-hooks-contrib')
+    for name in names:
         try: d=metadata.distribution(name)
         except metadata.PackageNotFoundError: continue
         lines.append(f'{name} {d.version}\n{d.metadata.get("License-Expression",d.metadata.get("License","See upstream license"))}\n{d.metadata.get("Home-page","")}')
+        count=0
         for f in d.files or []:
             parts=[x.lower() for x in f.parts]; leaf=f.name.lower()
-            if not (('licenses' in parts and any(x.endswith('.dist-info') for x in parts)) or (any(x.endswith('.dist-info') for x in parts) and leaf.startswith(('license','copying','notice','authors')))): continue
+            if not parts or any(x in ('..','.') for x in f.parts) or f.is_absolute(): continue
+            if not ('licenses' in parts or leaf.startswith(('license','copying','notice','authors','copyright','thirdparty','third-party'))): continue
             src=d.locate_file(f)
             if src.is_file():
-                dest=folder/name/Path(*f.parts[-2:]); dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dest)
-    (folder/'inventory.txt').write_text('\n\n'.join(lines)+'\n\nNot exhaustive. Review upstream Qt/PySide, Python, Pillow, watchdog and PyInstaller license obligations before public redistribution.\n',encoding='utf-8')
+                dest=folder/'packages'/name/Path(*f.parts); dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dest); count+=1
+        lines.append(f'Collected files: {count}; verify completeness against exact upstream version.')
+    for name in ('LICENSE.txt','LICENSE','COPYING'):
+        src=Path(sys.base_prefix)/name
+        if src.is_file():
+            dest=folder/'Python'/name; dest.parent.mkdir(exist_ok=True); shutil.copy2(src,dest)
+    if iscc:
+        for src in Path(iscc).parent.iterdir():
+            if src.is_file() and src.name.lower().startswith(('license','copying','notice')):
+                dest=folder/'InnoSetup'/src.name; dest.parent.mkdir(exist_ok=True); shutil.copy2(src,dest)
+    git=shutil.which('git'); commit=None; clean=None
+    if git:
+        try:
+            commit=subprocess.check_output([git,'rev-parse','HEAD'],cwd=BASE,text=True,stderr=subprocess.DEVNULL).strip()
+            clean=not subprocess.check_output([git,'status','--porcelain'],cwd=BASE,text=True,stderr=subprocess.DEVNULL).strip()
+        except (OSError, subprocess.CalledProcessError): pass
+    report={
+        'solararchive_version': RC, 'source_commit': commit, 'clean_checkout': clean,
+        'python': platform.python_version(), 'architecture': platform.machine(), 'platform': sys.platform,
+        'installed_python_distributions': sorted([{'name':d.metadata.get('Name','Unknown'),'version':d.version} for d in metadata.distributions()],key=lambda x:(x['name'].lower(),x['version'])),
+        'inno_setup_compiler_sha256':file_sha256(Path(iscc)) if iscc else None,
+        'note':'Installed distributions are not an actual bundled SBOM. Record exact installer version and verify embedded/transitive components separately. If source_commit is null, record it manually.'}
+    (folder/'build-environment.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    (folder/'inventory.txt').write_text('\n\n'.join(lines)+'\n\nNot exhaustive. Complete docs/licensing.md before distribution.\n',encoding='utf-8')
+    # Hash bundle payload (excluding only this self-referential manifest).
+    manifest=folder/'bundle-files.sha256'
+    files=sorted(p for p in out.rglob('*') if p.is_file() and p!=manifest)
+    manifest.write_text(''.join(f'{file_sha256(p)}  {p.relative_to(out).as_posix()}\n' for p in files),encoding='utf-8')
 
 
 def main():
@@ -52,7 +97,8 @@ def main():
         cmd.append(str(BASE/'main.py')); subprocess.run(cmd,cwd=BASE,check=True)
         bundle=release/'SolarArchive'; shutil.copytree(temp/'dist/SolarArchive',bundle)
     for name in ('sample-world.solarworld','solarworld-format.md','README-v1.0.txt'): shutil.copy2(BASE/name,bundle/name)
-    collect_notices(bundle)
+    copy_license_documents(bundle)
+    collect_notices(bundle, iscc if not args.portable_only else None)
     # The public bundle contains only the freezer output and explicitly selected resources.
     if any((bundle/name).exists() for name in ('archive_data','exports','installed.mode','personal-legacy-aliases.json','.venv')): raise RuntimeError('Unexpected user data or installed marker in portable bundle')
     zip_path=shutil.make_archive(str(release/f'SolarArchive-Portable-{RC}-x64'),'zip',root_dir=release,base_dir='SolarArchive')
@@ -60,6 +106,8 @@ def main():
     if iscc and not args.portable_only:
         subprocess.run([iscc,'/DBUNDLE='+str(bundle),'/DRELEASE='+str(release),str(BASE/'SolarArchive.iss')],cwd=BASE,check=True)
         print('Installer:',release/f'SolarArchive-Setup-{RC}-x64.exe',flush=True)
-    print('Finished. Test the portable ZIP and installer before distributing.',flush=True)
+    artifacts=sorted(p for p in release.iterdir() if p.is_file() and p.suffix.lower() in ('.exe','.zip'))
+    (release/'SHA256SUMS.txt').write_text(''.join(f'{file_sha256(p)}  {p.name}\n' for p in artifacts),encoding='utf-8')
+    print('Finished. Test both editions and complete licensing review before distributing.',flush=True)
 
 if __name__=='__main__': main()

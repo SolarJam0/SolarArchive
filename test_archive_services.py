@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Filesystem and publication regression tests, using disposable archives."""
 import tempfile
 import unittest

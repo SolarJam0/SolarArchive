@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Regression tests for data-loss prevention and package boundary checks."""
 import hashlib
 import os

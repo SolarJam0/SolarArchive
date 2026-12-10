@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Local maintenance utilities. No network access or Qt dependency."""
 from __future__ import annotations
 import os

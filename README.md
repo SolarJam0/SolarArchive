@@ -6,7 +6,7 @@
 
 SolarArchive is a local-first Windows desktop application for organizing creative artwork, documenting fictional universes, and publishing interactive compendiums as portable `.solarworld` files. It combines an image archive, a structured worldbuilding encyclopedia, and a dedicated read-only explorer.
 
-**Status: 1.0.0-rc2 — internal release candidate.** Stage 3 Windows regression tests passed (maintainer reported). RC2 compiled binaries and upgrade behavior still require verification. Licensing and independent security review remain pending. No public release is represented by this repository yet.
+**Status: 1.0.0-rc2 — internal release candidate.** Stage 3 Windows regression tests passed (maintainer reported). RC2 compiled binaries and upgrade behavior still require verification. GPLv3 has been selected for the software; dependency licensing and independent security review remain pending. No public release is represented by this repository yet.
 
 ## What you can do
 
@@ -40,6 +40,8 @@ Install PyInstaller in the virtual environment and [Inno Setup](https://jrsoftwa
 - [Security and privacy](SECURITY.md)
 - [Release checklist](docs/release-checklist.md)
 - [Third-party licensing review](docs/licensing.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Creative content rights](CONTENT_RIGHTS.md)
 - [Changelog](CHANGELOG.md)
 
 ## Tests
@@ -52,4 +54,6 @@ The creator suite requires the desktop dependencies; the other suites run withou
 
 ## License
 
-The project is intended to become free and open source. Its source license has not yet been selected or granted. Keep the repository private until licensing, third-party redistribution obligations and security review are completed. Publication of a creator's world does not automatically grant permission to reuse its lore or artwork.
+SolarArchive software and project documentation are licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). See [licensing scope](COPYRIGHT.md) for branding, demonstration content and third-party exclusions. Contributions to the covered software are accepted under the same license.
+
+Creator content is not automatically covered by the software license. See [CONTENT_RIGHTS.md](CONTENT_RIGHTS.md). Public distribution is pending the [per-build compliance review](docs/licensing.md) and security verification.

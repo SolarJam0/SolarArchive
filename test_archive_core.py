@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Headless regression tests against the actual creator schema and extracted services."""
 import tempfile
 import unittest

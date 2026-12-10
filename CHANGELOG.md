@@ -2,6 +2,10 @@
 
 This retrospective summarizes the development milestones; it is not a reconstructed commit history.
 
+## Unreleased — licensing and distribution preparation
+- Adopt GPL-3.0-only for project software and documentation; clarify independent creative content rights.
+- Bundle license documents and capture preliminary build dependency records and file hashes. Public distribution review remains pending.
+
 ## 1.0.0-rc2 (build verification pending)
 - Extracted core, indexing and publication modules; expanded regression coverage.
 - Hardened export destinations and atomic text writes, package text validation, import collisions and backup cleanup.

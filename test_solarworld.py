@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Run with python -m unittest -v test_solarworld. Qt is not required."""
 import copy, hashlib, io, json, sqlite3, tempfile, unittest, zipfile
 from pathlib import Path

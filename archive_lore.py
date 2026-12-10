@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """World schema and data-only lore revision/wiki helpers; no Qt."""
 from __future__ import annotations
 import json

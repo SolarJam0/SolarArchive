@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Creator database/export integration tests. Requires installed desktop dependencies."""
 import sqlite3
 import tempfile

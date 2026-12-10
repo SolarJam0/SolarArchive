@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Safety helpers for exports. Never modify the archive or indexed originals."""
 from __future__ import annotations
 import os

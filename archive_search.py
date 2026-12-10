@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Gallery query construction and filename suggestions; no Qt."""
 from __future__ import annotations
 import os

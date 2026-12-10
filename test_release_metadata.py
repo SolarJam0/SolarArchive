@@ -1,10 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Check release metadata without compiling a platform-specific binary."""
 import ast
 import re
 import unittest
+import tempfile
+import hashlib
+import importlib.metadata as metadata
+import json
+from unittest.mock import patch
 from pathlib import Path
 from archive_support import VERSION
-from build_release import RC
+from build_release import RC, copy_license_documents, collect_notices, LICENSE_DOCUMENTS
 
 BASE = Path(__file__).resolve().parent
 
@@ -32,6 +38,30 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn('Source: "installed.mode";', installer)
         self.assertNotIn('[InstallDelete]', installer)
         self.assertNotIn('[UninstallDelete]', installer)
+
+    def test_license_documents_copied(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle=Path(td)
+            copy_license_documents(bundle)
+            self.assertIn('GNU GENERAL PUBLIC LICENSE',(bundle/'LICENSE').read_text(encoding='utf-8'))
+            self.assertIn('Version 3, 29 June 2007',(bundle/'LICENSE').read_text(encoding='utf-8'))
+            for name in (*LICENSE_DOCUMENTS,'docs/licensing.md'):
+                self.assertEqual((bundle/name).read_bytes(),(BASE/name).read_bytes())
+
+    def test_preliminary_build_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle=Path(td)
+            (bundle/'payload.bin').write_bytes(b'example')
+            copy_license_documents(bundle)
+            with patch('build_release.metadata.distributions', return_value=[]), patch('build_release.metadata.distribution', side_effect=metadata.PackageNotFoundError), patch('build_release.shutil.which',return_value=None):
+                collect_notices(bundle)
+            folder=bundle/'third-party-notices'
+            report=json.loads((folder/'build-environment.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['solararchive_version'],RC)
+            manifest=(folder/'bundle-files.sha256').read_text(encoding='utf-8')
+            self.assertIn(hashlib.sha256(b'example').hexdigest()+'  payload.bin',manifest)
+            self.assertIn('  LICENSE',manifest)
+            self.assertNotIn('  third-party-notices/bundle-files.sha256',manifest)
 
 if __name__ == '__main__':
     unittest.main()

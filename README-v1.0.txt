@@ -67,7 +67,9 @@ RELEASE TESTS
 8. Inspect the release ZIP: no creator data, exports, private alias file or .venv.
 
 This is an unsigned release candidate. SmartScreen may warn on an unknown build.
-Do not ask users to disable security protections. Before public distribution,
-complete Windows tests, a security review and third-party license review; select
-an actual open-source license for SolarArchive. Collected notices are preliminary,
-not legal clearance. No license for the SolarArchive source is asserted by this kit.
+Do not ask users to disable security protections. The SolarArchive software is
+licensed under GNU GPL version 3 only. See LICENSE, COPYRIGHT.md and
+CONTENT_RIGHTS.md. Third-party terms remain applicable. See THIRD_PARTY_NOTICES.md
+and third-party-notices/ for preliminary build records and license texts.
+Before public distribution, complete Windows tests, independent security and
+third-party licensing review, including corresponding source availability.

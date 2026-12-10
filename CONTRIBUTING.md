@@ -1,6 +1,6 @@
 # Contributing to SolarArchive
 
-This is an internal release candidate. External contributions should begin only after the maintainers adopt an explicit source license and open the repository.
+This is an internal release candidate. The software and project documentation are licensed under GPL-3.0-only. External contributions should begin once the maintainers open the repository. By submitting a contribution for inclusion in the covered software, you offer it under that same license and should ensure you have permission to do so. Third-party and creative content require separate rights review.
 
 ## Development workflow
 

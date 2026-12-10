@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 import json, sqlite3, tempfile, unittest
 from pathlib import Path
 from contextlib import closing

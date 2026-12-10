@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """SolarArchive 1.0 release candidate — local, reference-based image archive."""
 from __future__ import annotations
 

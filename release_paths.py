@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Distribution paths and safe, opt-in migration of a closed legacy archive."""
 from __future__ import annotations
 import json, os, shutil, sqlite3, stat, sys, tempfile

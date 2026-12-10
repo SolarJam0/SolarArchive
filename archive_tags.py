@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Tag catalog, assignments, aliases and tag-backed lore preservation; no Qt."""
 from __future__ import annotations
 import json

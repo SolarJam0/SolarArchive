@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Reference-based indexing, thumbnail generation and folder preferences (no Qt)."""
 from __future__ import annotations
 import os
